@@ -30,12 +30,9 @@ const STUDIO_AUTHORIZATION_TOOL_NAMES: Readonly<Record<string, string>> = {
   "asset.visual_similarity.search": "asset.visual_similarity.search",
   "supplier.sftp.ingest": "supplier.sftp.ingest",
   sirv_find_similar_assets: "sirv_find_similar_assets",
-  sirv_get_supplier_sftp_status: "sirv_get_supplier_sftp_status",
   sirv_push_image_to_shopify: "sirv_push_image_to_shopify",
   sirv_run_supplier_autofix: "sirv_run_supplier_autofix",
   sirv_sync_shopify_products: "sirv_sync_shopify_products",
-  sirv_batch_remove_background: "sirv_batch_remove_background",
-  sirv_batch_upscale: "sirv_batch_upscale",
   supplier_sftp_ingest: "supplier_sftp_ingest",
   visual_similarity_search: "visual_similarity_search",
 };

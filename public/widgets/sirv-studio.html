@@ -414,9 +414,9 @@
         <label for="tool">Tool</label>
         <select id="tool">
           <option value="sirv_remove_background">Remove Background</option>
-          <option value="sirv_upscale">Upscale Image</option>
-          <option value="sirv_background_replace">Replace Background</option>
-          <option value="sirv_object_removal">Remove Objects</option>
+          <option value="sirv_upscale_image">Upscale Image</option>
+          <option value="sirv_replace_background">Replace Background</option>
+          <option value="sirv_remove_object">Remove Objects</option>
         </select>
       </div>
 
@@ -462,7 +462,7 @@
       </div>
 
       <!-- Upscale Settings -->
-      <div class="tool-settings" data-tool="sirv_upscale">
+      <div class="tool-settings" data-tool="sirv_upscale_image">
         <div class="settings-grid">
           <div class="setting-group">
             <label for="upscale-scale">Scale</label>
@@ -484,7 +484,7 @@
       </div>
 
       <!-- Background Replace Settings -->
-      <div class="tool-settings" data-tool="sirv_background_replace">
+      <div class="tool-settings" data-tool="sirv_replace_background">
         <div class="url-input-group" style="margin-top: 12px;">
           <label for="bg-prompt">New Background Description</label>
           <input type="text" id="bg-prompt" placeholder="A beach at sunset" />
@@ -503,7 +503,7 @@
       </div>
 
       <!-- Object Removal Settings -->
-      <div class="tool-settings" data-tool="sirv_object_removal">
+      <div class="tool-settings" data-tool="sirv_remove_object">
         <div class="url-input-group" style="margin-top: 12px;">
           <label for="mask-url">Mask URL (white = remove)</label>
           <input type="url" id="mask-url" placeholder="https://example.com/mask.png" />
@@ -780,15 +780,15 @@
           payload.provider = document.getElementById("bg-provider").value;
           payload.model = document.getElementById("bg-model").value;
           break;
-        case "sirv_upscale":
+        case "sirv_upscale_image":
           payload.scale = parseInt(document.getElementById("upscale-scale").value, 10);
           payload.model = document.getElementById("upscale-model").value;
           break;
-        case "sirv_background_replace":
+        case "sirv_replace_background":
           payload.prompt = document.getElementById("bg-prompt").value;
           payload.model = document.getElementById("replace-model").value;
           break;
-        case "sirv_object_removal":
+        case "sirv_remove_object":
           payload.mask_url = document.getElementById("mask-url").value;
           break;
       }
@@ -799,9 +799,9 @@
     function getLoadingText(tool) {
       const texts = {
         sirv_remove_background: "Removing background...",
-        sirv_upscale: "Upscaling image...",
-        sirv_background_replace: "Replacing background...",
-        sirv_object_removal: "Removing objects...",
+        sirv_upscale_image: "Upscaling image...",
+        sirv_replace_background: "Replacing background...",
+        sirv_remove_object: "Removing objects...",
       };
       return texts[tool] || "Processing...";
     }

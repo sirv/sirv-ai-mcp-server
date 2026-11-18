@@ -5,53 +5,63 @@ import { PUBLIC_OPENAPI_TOOL_METADATA } from "../generated/public-openapi-tool-m
 import { toolMeta } from "../openai/meta.js";
 
 const AltTextSchema = z.object({
-  image_url: z.string().url().describe("URL of the image to describe"),
-  detail_level: z
-    .enum(["caption", "detailed-caption", "more-detailed-caption"])
-    .default("detailed-caption")
-    .describe("Level of detail: 'caption' (brief), 'detailed-caption' (standard), 'more-detailed-caption' (comprehensive)"),
+  image_url: z
+    .string()
+    .url()
+    .optional()
+    .describe("Public URL of an image to describe. The tool returns the text and saves nothing. Leave it out when you give asset_id"),
+  asset_id: z
+    .string()
+    .optional()
+    .describe("Id of a Studio library asset, from sirv_list_assets. The tool saves the text on the asset. Leave it out when you give image_url"),
+  orgId: z
+    .string()
+    .uuid()
+    .optional()
+    .describe("Workspace id from sirv_list_organizations, used with asset_id. Default: the workspace you signed in to"),
 }).strict();
 
 const DepthMapSchema = z.object({
-  image_url: z.string().url().describe("URL of the image to analyze"),
+  image_url: z.string().url().describe("Public URL of the image to make a depth map from"),
 }).strict();
 
 export const registerAnalysisTools: ToolRegistrar = (server, context) => {
   server.registerTool(
-    "sirv_alt_text",
+    "sirv_generate_alt_text",
     {
-      title: PUBLIC_OPENAPI_TOOL_METADATA.sirv_alt_text.title,
-      description: PUBLIC_OPENAPI_TOOL_METADATA.sirv_alt_text.description,
+      title: PUBLIC_OPENAPI_TOOL_METADATA.sirv_generate_alt_text.title,
+      description: PUBLIC_OPENAPI_TOOL_METADATA.sirv_generate_alt_text.description,
       inputSchema: AltTextSchema,
       annotations: {
         readOnlyHint: false,
-        destructiveHint: false,
+        destructiveHint: true,
         idempotentHint: false,
         openWorldHint: true,
       },
       _meta: toolMeta.altText,
     },
     async (params) => {
+      if (!params.image_url === !params.asset_id) {
+        return {
+          content: [{ type: "text", text: "Error: Give exactly one of image_url or asset_id." }],
+          isError: true,
+        };
+      }
       try {
         const client = context.getApiClient();
-        const result = await client.altText(params.image_url, {
-          detailLevel: params.detail_level,
-        });
-
-        const output = {
-          success: true,
-          alt_text: result,
-          detail_level: params.detail_level,
-        };
+        const altText = params.asset_id
+          ? (await client.generateAssetAltText(params.asset_id, params.orgId)).altText
+          : await client.altText(params.image_url!);
+        const saved = Boolean(params.asset_id);
 
         return {
           content: [
             {
               type: "text",
-              text: `Alt text generated:\n\n"${result}"`,
+              text: saved ? `Alt text saved on asset ${params.asset_id}:\n\n"${altText}"` : `Alt text:\n\n"${altText}"`,
             },
           ],
-          structuredContent: output,
+          structuredContent: { success: true, alt_text: altText, saved, ...(saved && { asset_id: params.asset_id }) },
         };
       } catch (error) {
         return {
@@ -63,10 +73,10 @@ export const registerAnalysisTools: ToolRegistrar = (server, context) => {
   );
 
   server.registerTool(
-    "sirv_depth_map",
+    "sirv_generate_depth_map",
     {
-      title: PUBLIC_OPENAPI_TOOL_METADATA.sirv_depth_map.title,
-      description: PUBLIC_OPENAPI_TOOL_METADATA.sirv_depth_map.description,
+      title: PUBLIC_OPENAPI_TOOL_METADATA.sirv_generate_depth_map.title,
+      description: PUBLIC_OPENAPI_TOOL_METADATA.sirv_generate_depth_map.description,
       inputSchema: DepthMapSchema,
       annotations: {
         readOnlyHint: false,

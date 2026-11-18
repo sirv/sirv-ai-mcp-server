@@ -36,13 +36,6 @@ export interface GlbOptimizeResponse {
   triangleCount: { before: number; after: number };
 }
 
-export interface BatchResult {
-  id: string;
-  status: "success" | "error";
-  url?: string;
-  error?: string;
-}
-
 export interface UsageStats {
   credits: number;
   creditsUsed: number;

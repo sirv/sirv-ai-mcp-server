@@ -9,136 +9,136 @@ const GenerateSchema = z.object({
     .string()
     .min(1)
     .max(2000)
-    .describe("Text description of the image to generate"),
+    .describe("The image to make, in words, up to 2000 characters"),
   model: z
     .enum(["nano-banana-2-lite", "nano-banana-2", "flux3", "zimage", "gemini", "seedream", "gpt-image-2"])
     .default("nano-banana-2-lite")
-    .describe("Generation model. Nano Banana 2 Lite is the default"),
+    .describe("Image model. Default: nano-banana-2-lite"),
   aspect_ratio: z
     .enum(["1:1", "16:9", "9:16", "4:3", "3:4", "21:9"])
     .default("1:1")
-    .describe("Output aspect ratio"),
+    .describe("Width to height of the images. Default: 1:1"),
   num_images: z
     .number()
     .int()
     .min(1)
     .max(4)
     .default(1)
-    .describe("Number of images to generate (1-4)"),
+    .describe("How many images to make, 1 to 4. Default: 1"),
 }).strict();
 
 const ImageToImageSchema = z.object({
-  image_url: z.string().url().describe("URL of the source image to transform"),
+  image_url: z.string().url().describe("Public URL of the image to edit"),
   prompt: z
     .string()
     .min(1)
     .max(2000)
-    .describe("Description of the desired transformation"),
+    .describe("The change to make, in words, up to 2000 characters"),
   strength: z
     .number()
     .min(0)
     .max(1)
     .default(0.75)
-    .describe("Transformation strength 0-1 (higher = more change from original)"),
+    .describe("How far the result may move from the source, 0 to 1. Higher changes more. Default: 0.75"),
   model: z
     .enum(["nano-banana-lite-edit", "nano-banana-2-edit", "flux3-edit", "qwen-integrate-product", "seedream-edit", "gpt-image-2-edit", "zimage-i2i"])
     .default("nano-banana-lite-edit")
-    .describe("Transformation model. Nano Banana 2 Lite is the default"),
+    .describe("Edit model. Default: nano-banana-lite-edit"),
 }).strict();
 
 const ImageTranslationSchema = z.object({
-  image_url: z.string().url().describe("URL of the source image whose visible text should be translated"),
+  image_url: z.string().url().describe("Public URL of the image whose text to translate"),
   target_language: z
     .string()
     .min(1)
-    .describe("Target language code or name for the translated image text"),
+    .describe("Language to translate into, as a code or a name, such as es or Spanish"),
   source_language: z
     .string()
     .min(1)
     .optional()
-    .describe("Optional source language code or name"),
+    .describe("Language of the text in the image now, as a code or a name. Optional"),
   model: z
     .enum(["nano-banana-lite-edit", "gemini", "gpt-image-2-edit", "seedream-edit"])
     .default("nano-banana-lite-edit")
-    .describe("Image translation model. Nano Banana 2 Lite is the default"),
+    .describe("Translation model. Default: nano-banana-lite-edit"),
 }).strict();
 
 const VideoGenerationSchema = z.object({
-  prompt: z.string().min(1).max(2000).describe("Description of the video to generate"),
+  prompt: z.string().min(1).max(2000).describe("The video to make, in words, up to 2000 characters"),
   image_url: z
     .string()
     .url()
     .optional()
-    .describe("Starting image. Required for veo31, ltx and kling. Optional for h3-max. Not used by veo31ref"),
+    .describe("Public URL of the first frame. Needed for gemini-omni-flash, ltx and kling; optional for h3-max; not used by gemini-omni-flash-ref"),
   image_urls: z
     .array(z.string().url())
     .min(1)
-    .max(5)
+    .max(10)
     .optional()
-    .describe("Reference images (1-5) that keep the subject the same. Required for veo31ref, not used by other models"),
+    .describe("1 to 10 public image URLs that keep the subject the same. Needed for gemini-omni-flash-ref; not used by other models"),
   model: z
-    .enum(["veo31", "veo31ref", "ltx", "kling", "h3-max"])
-    .default("veo31")
-    .describe("Video generation model"),
+    .enum(["gemini-omni-flash", "gemini-omni-flash-ref", "ltx", "kling", "h3-max", "veo31", "veo31ref"])
+    .default("gemini-omni-flash")
+    .describe("Video model. The retired veo31 and veo31ref run on gemini-omni-flash and gemini-omni-flash-ref. Default: gemini-omni-flash"),
   duration: z
     .string()
     .optional()
-    .describe("Video duration in seconds (e.g., '4', '6', '8')"),
+    .describe("Length in seconds, as text, such as '6'. gemini-omni-flash takes 3 to 15. Default: the model's own"),
   resolution: z
-    .enum(["480P", "768P", "720p", "1080p", "1440p", "2160p"])
+    .enum(["360p", "480P", "768P", "720p", "1080p", "1440p", "2160p", "4k"])
     .optional()
-    .describe("Video resolution"),
+    .describe("Output resolution. Default: the model's own"),
   aspect_ratio: z
     .enum(["auto", "16:9", "9:16", "1:1"])
     .optional()
-    .describe("Video aspect ratio"),
+    .describe("Width to height of the video. Default: the model's own"),
   generate_audio: z
     .boolean()
     .default(false)
-    .describe("Whether to generate audio for the video"),
+    .describe("true adds a sound track. Default: false"),
 }).strict();
 
 const VideoUpscaleSchema = z.object({
-  video_url: z.string().url().describe("URL of the source video to upscale"),
+  video_url: z.string().url().describe("Public URL of the video to upscale"),
   model: z
     .enum(["seedvr-video", "topaz-video"])
     .default("seedvr-video")
-    .describe("Video upscale model"),
+    .describe("Upscaler. Default: seedvr-video"),
   scale: z
     .union([z.literal(2), z.literal(4)])
     .default(2)
-    .describe("Upscale factor"),
+    .describe("How many times larger: 2 or 4. Default: 2"),
   target_resolution: z
     .enum(["auto", "720p", "1080p", "1440p", "2160p"])
     .default("auto")
-    .describe("Target output resolution"),
+    .describe("Output resolution. Default: auto"),
   source_width: z
     .number()
     .int()
     .positive()
-    .describe("Source video width in pixels"),
+    .describe("Width of the source video in pixels"),
   source_height: z
     .number()
     .int()
     .positive()
-    .describe("Source video height in pixels"),
+    .describe("Height of the source video in pixels"),
   source_duration_seconds: z
     .number()
     .positive()
-    .describe("Source video duration in seconds"),
+    .describe("Length of the source video in seconds"),
   source_frame_rate: z
     .number()
     .positive()
     .optional()
-    .describe("Source video frame rate"),
+    .describe("Frames per second of the source video, when you know it"),
 }).strict();
 
 export const registerGenerationTools: ToolRegistrar = (server, context) => {
   server.registerTool(
-    "sirv_generate",
+    "sirv_generate_image",
     {
-      title: PUBLIC_OPENAPI_TOOL_METADATA.sirv_generate.title,
-      description: PUBLIC_OPENAPI_TOOL_METADATA.sirv_generate.description,
+      title: PUBLIC_OPENAPI_TOOL_METADATA.sirv_generate_image.title,
+      description: PUBLIC_OPENAPI_TOOL_METADATA.sirv_generate_image.description,
       inputSchema: GenerateSchema,
       annotations: {
         readOnlyHint: false,
@@ -186,10 +186,10 @@ export const registerGenerationTools: ToolRegistrar = (server, context) => {
   );
 
   server.registerTool(
-    "sirv_image_to_image",
+    "sirv_edit_image",
     {
-      title: PUBLIC_OPENAPI_TOOL_METADATA.sirv_image_to_image.title,
-      description: PUBLIC_OPENAPI_TOOL_METADATA.sirv_image_to_image.description,
+      title: PUBLIC_OPENAPI_TOOL_METADATA.sirv_edit_image.title,
+      description: PUBLIC_OPENAPI_TOOL_METADATA.sirv_edit_image.description,
       inputSchema: ImageToImageSchema,
       annotations: {
         readOnlyHint: false,
@@ -235,10 +235,10 @@ export const registerGenerationTools: ToolRegistrar = (server, context) => {
   );
 
   server.registerTool(
-    "sirv_image_translation",
+    "sirv_translate_image_text",
     {
-      title: PUBLIC_OPENAPI_TOOL_METADATA.sirv_image_translation.title,
-      description: PUBLIC_OPENAPI_TOOL_METADATA.sirv_image_translation.description,
+      title: PUBLIC_OPENAPI_TOOL_METADATA.sirv_translate_image_text.title,
+      description: PUBLIC_OPENAPI_TOOL_METADATA.sirv_translate_image_text.description,
       inputSchema: ImageTranslationSchema,
       annotations: {
         readOnlyHint: false,
@@ -283,10 +283,10 @@ export const registerGenerationTools: ToolRegistrar = (server, context) => {
   );
 
   server.registerTool(
-    "sirv_video_generation",
+    "sirv_generate_video",
     {
-      title: PUBLIC_OPENAPI_TOOL_METADATA.sirv_video_generation.title,
-      description: PUBLIC_OPENAPI_TOOL_METADATA.sirv_video_generation.description,
+      title: PUBLIC_OPENAPI_TOOL_METADATA.sirv_generate_video.title,
+      description: PUBLIC_OPENAPI_TOOL_METADATA.sirv_generate_video.description,
       inputSchema: VideoGenerationSchema,
       annotations: {
         readOnlyHint: false,
@@ -335,10 +335,10 @@ export const registerGenerationTools: ToolRegistrar = (server, context) => {
   );
 
   server.registerTool(
-    "sirv_video_upscale",
+    "sirv_upscale_video",
     {
-      title: PUBLIC_OPENAPI_TOOL_METADATA.sirv_video_upscale.title,
-      description: PUBLIC_OPENAPI_TOOL_METADATA.sirv_video_upscale.description,
+      title: PUBLIC_OPENAPI_TOOL_METADATA.sirv_upscale_video.title,
+      description: PUBLIC_OPENAPI_TOOL_METADATA.sirv_upscale_video.description,
       inputSchema: VideoUpscaleSchema,
       annotations: {
         readOnlyHint: false,

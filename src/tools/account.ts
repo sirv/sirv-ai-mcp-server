@@ -11,23 +11,20 @@ export const registerAccountTools: ToolRegistrar = (server, context) => {
     "sirv_get_usage",
     {
       title: "Get Usage Statistics",
-      description: `Get account credit balance and usage statistics.
+      description: `Show the workspace's credit balance and how it used credits.
 
-Returns credit balance, tier, and breakdown of operations performed.
-The balance is the one AI actions charge, and reading it needs permission to
-view credits. When it cannot be read, the tool returns an error, never a
-balance of zero. The tier is left out when this sign-in cannot read the plan.
+Use it before a large run of AI tools, or when a tool reports too few credits. It takes no inputs.
 
-Args: None
+Read-only. The balance is the one that AI tools charge, and reading it needs permission to view credits. When it cannot be read, the tool returns an error, never a balance of zero.
 
 Returns:
-  Object with:
-  - credits: Current credit balance
-  - tier: Account tier, left out when this sign-in cannot read it
-  - creditsUsed: Total credits consumed by operations
-  - totalOperations: Total number of operations performed
-  - topOperations: Top operations by credit usage
-  - topUpUrl: Studio page where the workspace buys more credits`,
+- credits: the credit balance.
+- tier: the plan, left out when this sign-in cannot read it.
+- creditsUsed and totalOperations: credits and operations used so far.
+- topOperations: the operations that used the most credits.
+- topUpUrl: the Studio page where the workspace buys more credits.
+
+Credits: free.`,
       inputSchema: GetUsageStatsSchema,
       annotations: {
         readOnlyHint: true,
@@ -76,21 +73,13 @@ Returns:
     "sirv_list_organizations",
     {
       title: "List Organizations",
-      description: `List all organizations the current user belongs to.
+      description: `List the workspaces (organizations) that the signed-in user belongs to.
 
-Returns the organization ID, name, slug, role, and whether it's a personal workspace.
-Use the organization ID as the orgId parameter in other tools to scope requests to that organization.
+Use it when the user names another workspace: pass its id as orgId to the library, product, Shopify, Supplier Portal and Sirv file tools. Without orgId, those tools use the workspace you signed in to. It takes no inputs.
 
-Args: None
+Read-only. Returns each workspace's id, name, slug, the user's role, and whether it is a personal workspace and whether the user owns it.
 
-Returns:
-  Array of organizations with:
-  - id: Organization UUID (use as orgId in other tools)
-  - name: Organization display name
-  - slug: URL-friendly identifier
-  - role: User's role in the organization
-  - isPersonal: Whether this is the user's personal workspace
-  - isOwner: Whether the user owns this organization`,
+Credits: free.`,
       inputSchema: ListOrganizationsSchema,
       annotations: {
         readOnlyHint: true,

@@ -26,7 +26,7 @@ async function studio() {
     { getApiClient: () => client } as unknown as ToolContext,
   );
   const edit = (extra: Record<string, unknown>) =>
-    handlers.get("sirv_object_removal")?.({ image_url: "https://cdn.test/in.png", mask_url: "https://cdn.test/mask.png", ...extra }) as Promise<{
+    handlers.get("sirv_remove_object")?.({ image_url: "https://cdn.test/in.png", mask_url: "https://cdn.test/mask.png", ...extra }) as Promise<{
       isError?: boolean;
     }>;
   return { bodies, edit };
@@ -37,7 +37,7 @@ afterEach(async () => {
 
 // The tool says it can fill a masked area from a prompt. Studio drops the prompt
 // unless the request asks for fill mode, so a prompt must travel with mode "fill".
-describe("sirv_object_removal prompt", () => {
+describe("sirv_remove_object prompt", () => {
   it("sends the prompt in fill mode", async () => {
     const { bodies, edit } = await studio();
 

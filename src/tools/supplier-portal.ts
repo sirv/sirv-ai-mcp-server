@@ -9,43 +9,52 @@ import { toolMeta } from "../openai/meta.js";
 import type { ToolRegistrar } from "./types.js";
 import { formatError } from "./types.js";
 
-const orgId = z.string().uuid().optional().describe("Organization ID (uses default org if omitted)");
+const orgId = z
+  .string()
+  .uuid()
+  .optional()
+  .describe("Workspace id from sirv_list_organizations. Default: the workspace you signed in to");
 
-const SupplierSftpStatusSchema = z.object({
-  orgId,
-}).strict();
-
-const SupplierReviewAssistRequirementsSchema = z.object({
+const SupplierPortalSettingsSchema = z.object({
   orgId,
 }).strict();
 
 const SupplierAutofixFailedRuleSchema = z.object({
-  ruleId: z.string(),
-  ruleType: z.string(),
-  passed: z.boolean(),
-  message: z.string(),
-  details: z.record(z.string(), z.unknown()).optional(),
+  ruleId: z.string().describe("The rule's id"),
+  ruleType: z.string().describe("The rule's type, such as min_dimension"),
+  passed: z.boolean().describe("false for a failed rule"),
+  message: z.string().describe("What failed, in words"),
+  details: z.record(z.string(), z.unknown()).optional().describe("The rule's own details, such as minWidth"),
 }).strict();
 
 const SupplierAutofixSchema = z.object({
   orgId,
-  image_url: z.string().url().describe("URL of the supplier image to autofix"),
-  mode: z.enum(["auto", "prompt"]).default("auto").describe("Autofix mode"),
+  image_url: z.string().url().describe("Public URL of the supplier image to fix"),
+  mode: z
+    .enum(["auto", "prompt"])
+    .default("auto")
+    .describe("auto: fix the rules in failed_rules. prompt: follow the instruction in prompt. Default: auto"),
   failed_rules: z.array(SupplierAutofixFailedRuleSchema).optional().describe(
-    "Failed review rules to guide auto-mode repairs",
+    "For auto mode: the rules the image failed, as the review returned them",
   ),
-  prompt: z.string().optional().describe("Prompt to guide prompt-mode repairs"),
+  prompt: z.string().optional().describe("For prompt mode: what to fix, in words"),
   max_iterations: z.number().int().min(1).max(5).default(3).describe(
-    "Maximum autofix iterations",
+    "Most fix rounds to run, 1 to 5. Default: 3",
   ),
-  ai_model: z.enum(["gemini-2-flash", "gemini-3-flash"]).default("gemini-2-flash"),
+  ai_model: z
+    .enum(["gemini-2-flash", "gemini-3-flash"])
+    .default("gemini-2-flash")
+    .describe("Model that plans the fixes. Default: gemini-2-flash"),
   enabled_fixes: z.object({
-    upscale: z.boolean().default(true),
-    remove_background: z.boolean().default(true),
-    smart_crop: z.boolean().default(true),
-    image_to_image: z.boolean().default(true),
-  }).optional(),
-  upscale_model: z.enum(["esrgan", "clarity", "topaz"]).default("esrgan"),
+    upscale: z.boolean().default(true).describe("Allow upscaling. Default: true"),
+    remove_background: z.boolean().default(true).describe("Allow background removal. Default: true"),
+    smart_crop: z.boolean().default(true).describe("Allow smart cropping. Default: true"),
+    image_to_image: z.boolean().default(true).describe("Allow AI image edits. Default: true"),
+  }).optional().describe("The kinds of fix the tool may use. Default: all of them"),
+  upscale_model: z
+    .enum(["esrgan", "clarity", "topaz"])
+    .default("esrgan")
+    .describe("Upscaler for an upscale fix. Default: esrgan"),
 }).strict();
 
 function renderSupplierSftpStatus(result: SupplierSftpStatusResponse): string {
@@ -119,74 +128,46 @@ function renderSupplierAutofix(result: SupplierAutofixResponse): string {
 
 export const registerSupplierPortalTools: ToolRegistrar = (server, context) => {
   server.registerTool(
-    "sirv_get_supplier_sftp_status",
+    "sirv_get_supplier_portal_settings",
     {
-      title: "Get Supplier SFTP Status",
-      description: `Get Supplier Portal SFTP connection status for the current workspace.
+      title: "Get Supplier Portal Settings",
+      description: `Read the workspace's Supplier Portal settings in one call:
+- sftp: the supplier SFTP connection, with host, port, username and root path.
+- requirements: the rules that supplier images must meet, the pass threshold, and whether autofix is on.
 
-This returns whether supplier SFTP is configured and, when configured, the
-host, port, username, and root path a supplier should use. It does not reset
-passwords or mutate SFTP configuration.
+Use it to tell a supplier how to connect, or to read the rules before sirv_run_supplier_autofix. Do not use it to change a setting or reset the SFTP password: do that in Studio.
 
-Requires Supplier Portal Pro SFTP access for the workspace.`,
-      inputSchema: SupplierSftpStatusSchema,
+Input: only the optional orgId; without it, the tool reads the workspace you signed in to.
+
+The SFTP part needs Supplier Portal Pro SFTP. Without it, that part says it is not available, and the requirements still return. Read-only.
+
+Credits: free.`,
+      inputSchema: SupplierPortalSettingsSchema,
       annotations: {
         readOnlyHint: true,
         destructiveHint: false,
         idempotentHint: true,
         openWorldHint: false,
       },
-      _meta: toolMeta.supplierSftpStatus,
+      _meta: toolMeta.supplierPortalSettings,
     },
     async (params) => {
       try {
         const client = context.getApiClient();
-        const result = await client.getSupplierSftpStatus(params.orgId);
+        // Only the SFTP part needs Supplier Portal Pro, so only that part is gated.
+        const [authorization, requirements] = await Promise.all([
+          client.authorizeTool("supplier.sftp.ingest"),
+          client.getSupplierReviewAssistRequirements(params.orgId),
+        ]);
+        const status = authorization.allowed ? await client.getSupplierSftpStatus(params.orgId) : null;
+        const sftp = status ?? { available: false, code: authorization.code, error: authorization.error };
+        const sftpText = status
+          ? renderSupplierSftpStatus(status)
+          : `Supplier SFTP is not available: ${authorization.error ?? authorization.code ?? "not authorised"}`;
 
         return {
-          content: [{ type: "text", text: renderSupplierSftpStatus(result) }],
-          structuredContent: result,
-        };
-      } catch (error) {
-        return {
-          content: [{ type: "text", text: `Error: ${formatError(error)}` }],
-          isError: true,
-        };
-      }
-    },
-  );
-
-  server.registerTool(
-    "sirv_get_supplier_review_assist_requirements",
-    {
-      title: "Get Supplier Review-Assist Requirements",
-      description: `Get Supplier Portal review-assist requirements for the current workspace.
-
-This returns the active Supplier Portal submission requirement summary,
-including rule labels, pass threshold, and whether review autofix is enabled.
-It does not generate candidates or mutate submitted assets.
-
-Requires Supplier Portal access for the workspace.`,
-      inputSchema: SupplierReviewAssistRequirementsSchema,
-      annotations: {
-        readOnlyHint: true,
-        destructiveHint: false,
-        idempotentHint: true,
-        openWorldHint: false,
-      },
-      _meta: toolMeta.supplierReviewAssistRequirements,
-    },
-    async (params) => {
-      try {
-        const client = context.getApiClient();
-        const result = await client.getSupplierReviewAssistRequirements(params.orgId);
-
-        return {
-          content: [{
-            type: "text",
-            text: renderSupplierReviewAssistRequirements(result),
-          }],
-          structuredContent: result,
+          content: [{ type: "text", text: `${sftpText}\n\n${renderSupplierReviewAssistRequirements(requirements)}` }],
+          structuredContent: { sftp, requirements },
         };
       } catch (error) {
         return {
@@ -201,13 +182,13 @@ Requires Supplier Portal access for the workspace.`,
     "sirv_run_supplier_autofix",
     {
       title: "Run Supplier Autofix",
-      description: `Run autofix on a supplier image.
+      description: `Fix one supplier image with AI so that it meets the workspace's submission rules.
 
-This calls the Studio autofix API for the selected workspace and can invoke
-paid AI image processing. Use auto mode with failed review rules or prompt mode
-with an explicit repair prompt.
+Use auto mode with the rules the image failed in failed_rules, or prompt mode with an instruction in prompt. Read the rules first with sirv_get_supplier_portal_settings. For one plain edit, such as a background removal, use that tool instead.
 
-Charges workspace credits. Requires full API/MCP access.`,
+It runs up to max_iterations rounds of fixes, such as upscale, background removal, smart crop and AI edits. The source image does not change. Returns the fixed image URL, whether it was fixed, and the fixes that ran.
+
+Credits: spends workspace credits. The cost depends on the fixes that run.`,
       inputSchema: SupplierAutofixSchema,
       annotations: {
         readOnlyHint: false,

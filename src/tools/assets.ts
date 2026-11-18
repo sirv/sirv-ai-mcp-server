@@ -3,91 +3,113 @@ import type { ToolRegistrar } from "./types.js";
 import { formatError, nextPageHint } from "./types.js";
 import { PUBLIC_OPENAPI_TOOL_METADATA } from "../generated/public-openapi-tool-metadata.js";
 import { toolMeta } from "../openai/meta.js";
+import { keepUserFields } from "./personal-data.js";
 
-const orgId = z.string().uuid().optional().describe("Organization ID (uses default org if omitted)");
+const orgId = z
+  .string()
+  .uuid()
+  .optional()
+  .describe("Workspace id from sirv_list_organizations. Default: the workspace you signed in to");
+const assetId = z.string().describe("Asset id, from sirv_list_assets");
 
 const ListAssetsSchema = z.object({
-  search: z.string().optional().describe("Filter assets by filename search"),
-  favorite: z.boolean().optional().describe("Filter by favorite status"),
-  tags: z.string().optional().describe("Comma-separated tag IDs to filter by"),
-  folderId: z.string().optional().describe("Filter by folder ID ('root' for root level)"),
-  productId: z.string().optional().describe("Filter by linked product ID"),
-  sortBy: z.enum(["created_at", "filename"]).default("created_at").describe("Sort field"),
-  sortOrder: z.enum(["asc", "desc"]).default("desc").describe("Sort direction"),
-  limit: z.number().int().min(1).max(100).default(20).describe("Number of results"),
-  offset: z.number().int().min(0).default(0).describe("Pagination offset"),
+  q: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Words to search for. Switches to ranked search over file names, tags, linked products, alt text and metadata. Leave it out to list assets"),
+  search: z.string().optional().describe("List mode only: show assets whose file name contains this text"),
+  favorite: z.boolean().optional().describe("true: only favourite assets. Works in both modes"),
+  tags: z.string().optional().describe("List mode only: comma-separated tag ids. Shows assets with these tags"),
+  folderId: z.string().optional().describe("List mode only: folder id, or 'root' for the top level"),
+  productId: z.string().optional().describe("List mode only: show assets linked to this product id"),
+  mimeType: z.string().optional().describe("Search mode only (with q): MIME type, such as image/png"),
+  sourceTool: z.string().optional().describe("Search mode only (with q): the AI tool that made the asset, such as upscale"),
+  sortBy: z
+    .enum(["created_at", "filename"])
+    .optional()
+    .describe("List mode only: sort field. Default: created_at. Search results are ranked by match"),
+  sortOrder: z.enum(["asc", "desc"]).optional().describe("List mode only: sort direction. Default: desc"),
+  limit: z.number().int().min(1).max(100).default(20).describe("Assets per page, 1 to 100. Default: 20"),
+  offset: z.number().int().min(0).default(0).describe("Number of assets to skip, for the next page. Default: 0"),
   orgId,
 }).strict();
+
+const LIST_ONLY = ["search", "tags", "folderId", "productId", "sortBy", "sortOrder"] as const;
+const SEARCH_ONLY = ["mimeType", "sourceTool"] as const;
 
 const GetAssetSchema = z.object({
-  id: z.string().describe("Asset ID"),
-  orgId,
-}).strict();
-
-const SearchAssetsSchema = z.object({
-  q: z.string().min(1).describe("Full-text search query"),
-  limit: z.number().int().min(1).max(50).default(20).describe("Number of results"),
-  offset: z.number().int().min(0).default(0).describe("Pagination offset"),
-  mimeType: z.string().optional().describe("Filter by MIME type (e.g. 'image/png')"),
-  sourceTool: z.string().optional().describe("Filter by source tool"),
-  isFavorite: z.boolean().optional().describe("Filter by favorite status"),
+  id: assetId,
+  includeTemplate: z
+    .boolean()
+    .default(false)
+    .describe("true: also return the metadata template the asset uses, with its fields. Costs one more request. Default: false"),
   orgId,
 }).strict();
 
 const FindSimilarAssetsSchema = z.object({
-  assetId: z.string().describe("Asset ID to use as the visual search seed"),
-  limit: z.number().int().min(1).max(50).default(20).describe("Number of visually similar assets to return"),
+  assetId: z.string().describe("Id of the asset to match, from sirv_list_assets"),
+  limit: z.number().int().min(1).max(50).default(20).describe("Matches to return, 1 to 50. Default: 20"),
   orgId,
 }).strict();
 
 const UpdateAssetSchema = z.object({
-  id: z.string().describe("Asset ID"),
-  filename: z.string().optional().describe("New filename"),
-  altText: z.string().optional().describe("New alt text"),
-  isFavorite: z.boolean().optional().describe("Favorite status"),
+  id: assetId,
+  filename: z.string().optional().describe("New file name, with its extension"),
+  altText: z.string().optional().describe("New alt text. An empty string clears it"),
+  isFavorite: z.boolean().optional().describe("true to mark the asset as a favourite, false to clear it"),
+  metadata: z
+    .record(
+      z.string(),
+      z.object({
+        value: z.unknown().default(null).describe("The field value. Default: null"),
+        type: z.string().describe("The field type, such as text, number, date or select"),
+      }),
+    )
+    .optional()
+    .describe("Custom metadata fields to set, by field name. Merges into the existing fields"),
+  templateId: z
+    .string()
+    .nullable()
+    .optional()
+    .describe("Metadata template id to apply to the asset. null removes the template"),
   orgId,
 }).strict();
 
 const DeleteAssetSchema = z.object({
-  id: z.string().describe("Asset ID to soft-delete"),
-  orgId,
-}).strict();
-
-const GetAssetMetadataSchema = z.object({
-  id: z.string().describe("Asset ID"),
-  orgId,
-}).strict();
-
-const UpdateAssetMetadataSchema = z.object({
-  id: z.string().describe("Asset ID"),
-  metadata: z.record(z.object({
-    value: z.unknown().default(null),
-    type: z.string(),
-  })).describe("Metadata fields to set or update"),
-  templateId: z.string().nullable().optional().describe("Metadata template ID to apply"),
-  orgId,
-}).strict();
-
-const GenerateAssetAltTextSchema = z.object({
-  id: z.string().describe("Asset ID"),
-  detailLevel: z.enum(["caption", "detailed-caption", "more-detailed-caption"]).default("caption").describe("Level of detail for the generated alt text"),
+  id: z.string().describe("Id of the asset to move to the trash, from sirv_list_assets"),
   orgId,
 }).strict();
 
 const BulkAssetOperationSchema = z.object({
-  assetIds: z.array(z.string()).min(1).max(500).describe("Asset IDs to operate on"),
-  operation: z.enum(["favorite", "unfavorite", "delete", "restore", "addTags", "removeTags", "moveToFolder", "copyToFolder"]).describe("Bulk operation to perform"),
-  tagIds: z.array(z.string()).optional().describe("Tag IDs (required for addTags/removeTags)"),
-  folderId: z.string().nullable().optional().describe("Target folder ID (for moveToFolder/copyToFolder, null for root)"),
+  assetIds: z.array(z.string()).min(1).max(500).describe("Ids of the assets to change, 1 to 500"),
+  operation: z
+    .enum(["favorite", "unfavorite", "delete", "restore", "addTags", "removeTags", "moveToFolder", "copyToFolder"])
+    .describe("The change to make to every asset"),
+  tagIds: z.array(z.string()).optional().describe("Tag ids, not names. Needed for addTags and removeTags"),
+  folderId: z
+    .string()
+    .nullable()
+    .optional()
+    .describe("Destination folder id for moveToFolder and copyToFolder. null means the top level"),
   orgId,
 }).strict();
 
 const ImportAssetUrlSchema = z.object({
-  url: z.string().url().describe("External URL to import"),
-  filename: z.string().describe("Filename for the imported asset (with extension)"),
-  fileSize: z.number().int().optional().describe("File size in bytes"),
+  url: z.string().url().describe("Public HTTP or HTTPS URL of the file to import"),
+  filename: z.string().describe("File name for the new asset, with its extension, such as boot.jpg"),
+  fileSize: z.number().int().optional().describe("File size in bytes, when you know it"),
   orgId,
 }).strict();
+
+function errorResult(message: string) {
+  return { content: [{ type: "text", text: `Error: ${message}` }], isError: true };
+}
+
+function metadataLines(metadata: unknown): string {
+  const fields = Object.entries((metadata ?? {}) as Record<string, { value?: unknown; type?: string }>);
+  return fields.map(([key, field]) => `- ${key}: ${JSON.stringify(field?.value)} (${field?.type})`).join("\n");
+}
 
 export const registerAssetTools: ToolRegistrar = (server, context) => {
   server.registerTool(
@@ -105,10 +127,31 @@ export const registerAssetTools: ToolRegistrar = (server, context) => {
       _meta: toolMeta.listAssets,
     },
     async (params) => {
+      const misplaced = params.q
+        ? LIST_ONLY.filter((key) => params[key] !== undefined)
+        : SEARCH_ONLY.filter((key) => params[key] !== undefined);
+      if (misplaced.length > 0) {
+        return errorResult(
+          params.q
+            ? `${misplaced.join(", ")} only work without q. Leave out q to list assets.`
+            : `${misplaced.join(", ")} only work with q.`,
+        );
+      }
       try {
         const client = context.getApiClient();
-        const result = await client.listAssets(params);
+        if (params.q) {
+          const result = await client.searchAssets({ ...params, q: params.q, isFavorite: params.favorite || undefined });
+          const summary = result.hits.map((h) =>
+            `- ${h.filename || "Untitled"} (${h.mimeType || "unknown"}) id: ${h.id}${h.isFavorite ? " [fav]" : ""}`
+          ).join("\n");
+          const more = nextPageHint(result.total, params.offset, result.hits.length);
+          return {
+            content: [{ type: "text", text: `Found ${result.total} results for "${result.query}".\n\n${summary}${more}` }],
+            structuredContent: result,
+          };
+        }
 
+        const result = await client.listAssets(params);
         const summary = result.assets.map((a) =>
           `- ${a.filename || "Untitled"} (${a.mimeType || "unknown"}) id: ${a.id} url: ${a.url}${a.isFavorite ? " [fav]" : ""}`
         ).join("\n");
@@ -119,10 +162,7 @@ export const registerAssetTools: ToolRegistrar = (server, context) => {
           structuredContent: result,
         };
       } catch (error) {
-        return {
-          content: [{ type: "text", text: `Error: ${formatError(error)}` }],
-          isError: true,
-        };
+        return errorResult(formatError(error));
       }
     }
   );
@@ -145,6 +185,10 @@ export const registerAssetTools: ToolRegistrar = (server, context) => {
       try {
         const client = context.getApiClient();
         const asset = await client.getAsset(params.id, params.orgId);
+        const template = params.includeTemplate
+          ? (await client.getAssetMetadata(params.id, params.orgId)).template ?? null
+          : undefined;
+        const metadata = metadataLines(asset.customMetadata);
 
         const text = [
           `Filename: ${asset.filename || "Untitled"}`,
@@ -154,54 +198,16 @@ export const registerAssetTools: ToolRegistrar = (server, context) => {
           asset.fileSize ? `Size: ${(asset.fileSize / 1024).toFixed(1)} KB` : null,
           asset.altText ? `Alt text: ${asset.altText}` : null,
           `Favorite: ${asset.isFavorite}`,
+          asset.metadataTemplateId ? `Metadata template: ${asset.metadataTemplateId}` : null,
+          metadata ? `Custom metadata:\n${metadata}` : null,
         ].filter(Boolean).join("\n");
 
         return {
           content: [{ type: "text", text }],
-          structuredContent: asset,
+          structuredContent: template === undefined ? asset : { ...asset, template },
         };
       } catch (error) {
-        return {
-          content: [{ type: "text", text: `Error: ${formatError(error)}` }],
-          isError: true,
-        };
-      }
-    }
-  );
-
-  server.registerTool(
-    "sirv_search_assets",
-    {
-      title: PUBLIC_OPENAPI_TOOL_METADATA.sirv_search_assets.title,
-      description: PUBLIC_OPENAPI_TOOL_METADATA.sirv_search_assets.description,
-      inputSchema: SearchAssetsSchema,
-      annotations: {
-        readOnlyHint: true,
-        destructiveHint: false,
-        idempotentHint: true,
-        openWorldHint: false,
-      },
-      _meta: toolMeta.searchAssets,
-    },
-    async (params) => {
-      try {
-        const client = context.getApiClient();
-        const result = await client.searchAssets(params);
-
-        const summary = result.hits.map((h) =>
-          `- ${h.filename || "Untitled"} (${h.mimeType || "unknown"}) id: ${h.id}${h.isFavorite ? " [fav]" : ""}`
-        ).join("\n");
-        const more = nextPageHint(result.total, params.offset, result.hits.length);
-
-        return {
-          content: [{ type: "text", text: `Found ${result.total} results for "${result.query}".\n\n${summary}${more}` }],
-          structuredContent: result,
-        };
-      } catch (error) {
-        return {
-          content: [{ type: "text", text: `Error: ${formatError(error)}` }],
-          isError: true,
-        };
+        return errorResult(formatError(error));
       }
     }
   );
@@ -210,18 +216,15 @@ export const registerAssetTools: ToolRegistrar = (server, context) => {
     "sirv_find_similar_assets",
     {
       title: "Find Similar Assets",
-      description: `Find visually similar assets for a selected DAM asset.
+      description: `Find library assets that look like one asset, ranked by visual similarity.
 
-Uses Studio's visual-similarity index to return assets that look like the seed asset.
-This requires visual similarity access for the workspace.
+Use it to find duplicates or other shots of the same product. Do not use it for a search by words (use sirv_list_assets with q) or for files in the connected Sirv account (use sirv_cdn_search_files).
 
-Args:
-  - assetId (string, required): Asset ID to use as the visual search seed
-  - limit (number): Results per page (max 50)
-  - orgId (string, optional): Organization ID
+Inputs: assetId, the library asset to match, is required. limit is 1 to 50 (default 20).
 
-Returns:
-  Ranked visual matches with asset details and similarity scores`,
+It needs visual similarity in the workspace plan; without it, the tool returns an error. Read-only. Returns the matching assets with their ids, file names, types and a similarity score, best match first.
+
+Credits: free.`,
       inputSchema: FindSimilarAssetsSchema,
       annotations: {
         readOnlyHint: true,
@@ -258,10 +261,7 @@ Returns:
           structuredContent: result,
         };
       } catch (error) {
-        return {
-          content: [{ type: "text", text: `Error: ${formatError(error)}` }],
-          isError: true,
-        };
+        return errorResult(formatError(error));
       }
     }
   );
@@ -281,20 +281,29 @@ Returns:
       _meta: toolMeta.updateAsset,
     },
     async (params) => {
+      const { id, orgId: org, metadata, templateId, ...fields } = params;
+      const changesFields = Object.values(fields).some((value) => value !== undefined);
+      const changesMetadata = metadata !== undefined || templateId !== undefined;
+      if (!changesFields && !changesMetadata) {
+        return errorResult("Nothing to change. Send at least one of filename, altText, isFavorite, metadata or templateId.");
+      }
       try {
         const client = context.getApiClient();
-        const { id, orgId: org, ...updates } = params;
-        const asset = await client.updateAsset(id, updates, org);
+        const asset = changesFields ? await client.updateAsset(id, fields, org) : undefined;
+        const updated = changesMetadata
+          ? await client.updateAssetMetadata(id, { metadata: metadata ?? {}, templateId }, org)
+          : undefined;
 
         return {
-          content: [{ type: "text", text: `Asset "${asset.filename || id}" updated.` }],
-          structuredContent: { success: true, asset },
+          content: [{ type: "text", text: `Asset "${asset?.filename || id}" updated.` }],
+          structuredContent: {
+            success: true,
+            ...(asset && { asset }),
+            ...(updated && { metadata: keepUserFields(updated.metadata), templateId: updated.templateId ?? null }),
+          },
         };
       } catch (error) {
-        return {
-          content: [{ type: "text", text: `Error: ${formatError(error)}` }],
-          isError: true,
-        };
+        return errorResult(formatError(error));
       }
     }
   );
@@ -319,130 +328,20 @@ Returns:
         await client.deleteAsset(params.id, params.orgId);
 
         return {
-          content: [{ type: "text", text: `Asset ${params.id} deleted (soft-delete, can be restored).` }],
+          content: [{ type: "text", text: `Asset ${params.id} moved to the trash. It can be restored.` }],
           structuredContent: { success: true, id: params.id },
         };
       } catch (error) {
-        return {
-          content: [{ type: "text", text: `Error: ${formatError(error)}` }],
-          isError: true,
-        };
+        return errorResult(formatError(error));
       }
     }
   );
 
   server.registerTool(
-    "sirv_get_asset_metadata",
+    "sirv_bulk_edit_assets",
     {
-      title: PUBLIC_OPENAPI_TOOL_METADATA.sirv_get_asset_metadata.title,
-      description: PUBLIC_OPENAPI_TOOL_METADATA.sirv_get_asset_metadata.description,
-      inputSchema: GetAssetMetadataSchema,
-      annotations: {
-        readOnlyHint: true,
-        destructiveHint: false,
-        idempotentHint: true,
-        openWorldHint: false,
-      },
-      _meta: toolMeta.getAssetMetadata,
-    },
-    async (params) => {
-      try {
-        const client = context.getApiClient();
-        const result = await client.getAssetMetadata(params.id, params.orgId);
-
-        const fields = Object.entries(result.metadata);
-        const text = fields.length > 0
-          ? fields.map(([key, val]) => `- ${key}: ${JSON.stringify(val.value)} (${val.type})`).join("\n")
-          : "No custom metadata set.";
-
-        return {
-          content: [{ type: "text", text: result.templateId ? `Template: ${result.templateId}\n\n${text}` : text }],
-          structuredContent: result,
-        };
-      } catch (error) {
-        return {
-          content: [{ type: "text", text: `Error: ${formatError(error)}` }],
-          isError: true,
-        };
-      }
-    }
-  );
-
-  server.registerTool(
-    "sirv_update_asset_metadata",
-    {
-      title: PUBLIC_OPENAPI_TOOL_METADATA.sirv_update_asset_metadata.title,
-      description: PUBLIC_OPENAPI_TOOL_METADATA.sirv_update_asset_metadata.description,
-      inputSchema: UpdateAssetMetadataSchema,
-      annotations: {
-        readOnlyHint: false,
-        destructiveHint: true,
-        idempotentHint: true,
-        openWorldHint: false,
-      },
-      _meta: toolMeta.updateAssetMetadata,
-    },
-    async (params) => {
-      try {
-        const client = context.getApiClient();
-        const { id, metadata, templateId, orgId: org } = params;
-        const normalizedMetadata: Record<string, { value: unknown; type: string }> = {};
-        for (const [key, entry] of Object.entries(metadata)) {
-          normalizedMetadata[key] = { value: entry.value ?? null, type: entry.type };
-        }
-        const result = await client.updateAssetMetadata(id, { metadata: normalizedMetadata, templateId }, org);
-
-        return {
-          content: [{ type: "text", text: `Metadata updated for asset ${id}.` }],
-          structuredContent: { success: true, ...result },
-        };
-      } catch (error) {
-        return {
-          content: [{ type: "text", text: `Error: ${formatError(error)}` }],
-          isError: true,
-        };
-      }
-    }
-  );
-
-  server.registerTool(
-    "sirv_generate_asset_alt_text",
-    {
-      title: PUBLIC_OPENAPI_TOOL_METADATA.sirv_generate_asset_alt_text.title,
-      description: PUBLIC_OPENAPI_TOOL_METADATA.sirv_generate_asset_alt_text.description,
-      inputSchema: GenerateAssetAltTextSchema,
-      annotations: {
-        readOnlyHint: false,
-        destructiveHint: false,
-        idempotentHint: false,
-        openWorldHint: false,
-      },
-      _meta: toolMeta.generateAssetAltText,
-    },
-    async (params) => {
-      try {
-        const client = context.getApiClient();
-        const { id, orgId: org, ...options } = params;
-        const result = await client.generateAssetAltText(id, options, org);
-
-        return {
-          content: [{ type: "text", text: `Alt text generated: "${result.altText}"` }],
-          structuredContent: { success: true, ...result },
-        };
-      } catch (error) {
-        return {
-          content: [{ type: "text", text: `Error: ${formatError(error)}` }],
-          isError: true,
-        };
-      }
-    }
-  );
-
-  server.registerTool(
-    "sirv_bulk_asset_operation",
-    {
-      title: PUBLIC_OPENAPI_TOOL_METADATA.sirv_bulk_asset_operation.title,
-      description: PUBLIC_OPENAPI_TOOL_METADATA.sirv_bulk_asset_operation.description,
+      title: PUBLIC_OPENAPI_TOOL_METADATA.sirv_bulk_edit_assets.title,
+      description: PUBLIC_OPENAPI_TOOL_METADATA.sirv_bulk_edit_assets.description,
       inputSchema: BulkAssetOperationSchema,
       annotations: {
         readOnlyHint: false,
@@ -463,19 +362,16 @@ Returns:
           structuredContent: result,
         };
       } catch (error) {
-        return {
-          content: [{ type: "text", text: `Error: ${formatError(error)}` }],
-          isError: true,
-        };
+        return errorResult(formatError(error));
       }
     }
   );
 
   server.registerTool(
-    "sirv_import_asset_url",
+    "sirv_import_asset_from_url",
     {
-      title: PUBLIC_OPENAPI_TOOL_METADATA.sirv_import_asset_url.title,
-      description: PUBLIC_OPENAPI_TOOL_METADATA.sirv_import_asset_url.description,
+      title: PUBLIC_OPENAPI_TOOL_METADATA.sirv_import_asset_from_url.title,
+      description: PUBLIC_OPENAPI_TOOL_METADATA.sirv_import_asset_from_url.description,
       inputSchema: ImportAssetUrlSchema,
       annotations: {
         readOnlyHint: false,
@@ -496,10 +392,7 @@ Returns:
           structuredContent: { success: true, asset },
         };
       } catch (error) {
-        return {
-          content: [{ type: "text", text: `Error: ${formatError(error)}` }],
-          isError: true,
-        };
+        return errorResult(formatError(error));
       }
     }
   );

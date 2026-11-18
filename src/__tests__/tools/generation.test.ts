@@ -37,14 +37,14 @@ describe("generation MCP tools", () => {
 
     registerGenerationTools(server, context);
 
-    const metadata = PUBLIC_OPENAPI_TOOL_METADATA.sirv_video_upscale;
-    expect(configs.get("sirv_video_upscale"), "sirv_video_upscale should be registered").toMatchObject({
+    const metadata = PUBLIC_OPENAPI_TOOL_METADATA.sirv_upscale_video;
+    expect(configs.get("sirv_upscale_video"), "sirv_upscale_video should be registered").toMatchObject({
       description: metadata.description,
       title: metadata.title,
     });
 
-    const handler = handlers.get("sirv_video_upscale");
-    expect(handler, "sirv_video_upscale handler should be registered").toBeDefined();
+    const handler = handlers.get("sirv_upscale_video");
+    expect(handler, "sirv_upscale_video handler should be registered").toBeDefined();
 
     await handler?.({
       video_url: "https://cdn.test/source.mp4",

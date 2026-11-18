@@ -21,7 +21,7 @@ function createFakeServer() {
 }
 
 describe("Supplier Portal MCP tools", () => {
-  it("registers a Supplier Portal SFTP status tool that returns configured connection details", async () => {
+  it("returns the SFTP connection details and the requirement rules together", async () => {
     const { configs, handlers, server } = createFakeServer();
     const getSupplierSftpStatus = vi.fn().mockResolvedValue({
       configured: true,
@@ -30,74 +30,6 @@ describe("Supplier Portal MCP tools", () => {
       sftpPort: 2022,
       username: "supplier@example.com",
     });
-    const context = {
-      getApiClient: () => ({ getSupplierSftpStatus }),
-    } as unknown as ToolContext;
-
-    registerSupplierPortalTools(server, context);
-
-    const result = await handlers.get("sirv_get_supplier_sftp_status")?.({
-      orgId: "org-1",
-    });
-
-    expect(configs.get("sirv_get_supplier_sftp_status")).toMatchObject({
-      annotations: {
-        destructiveHint: false,
-        readOnlyHint: true,
-      },
-      title: "Get Supplier SFTP Status",
-    });
-    expect(getSupplierSftpStatus).toHaveBeenCalledWith("org-1");
-    expect(result).toMatchObject({
-      content: [
-        {
-          text: [
-            "Supplier SFTP is configured.",
-            "Host: sftp.vendor.test",
-            "Port: 2022",
-            "Username: supplier@example.com",
-            "Root path: /",
-          ].join("\n"),
-          type: "text",
-        },
-      ],
-      structuredContent: {
-        configured: true,
-        host: "sftp.vendor.test",
-      },
-    });
-  });
-
-  it("reports when Supplier Portal SFTP is not configured", async () => {
-    const { handlers, server } = createFakeServer();
-    const getSupplierSftpStatus = vi.fn().mockResolvedValue({
-      configured: false,
-    });
-    const context = {
-      getApiClient: () => ({ getSupplierSftpStatus }),
-    } as unknown as ToolContext;
-
-    registerSupplierPortalTools(server, context);
-
-    const result = await handlers.get("sirv_get_supplier_sftp_status")?.({});
-
-    expect(getSupplierSftpStatus).toHaveBeenCalledWith(undefined);
-    expect(result).toMatchObject({
-      content: [
-        {
-          text: "Supplier SFTP is not configured for this workspace.",
-          type: "text",
-        },
-      ],
-      structuredContent: {
-        configured: false,
-      },
-    });
-  });
-
-  it("registers a Supplier review-assist requirements tool that summarizes configured rules", async () => {
-    const { configs, handlers, server } = createFakeServer();
-    const getSupplierSftpStatus = vi.fn();
     const getSupplierReviewAssistRequirements = vi.fn().mockResolvedValue({
       hasRequirements: true,
       requirement: {
@@ -121,6 +53,7 @@ describe("Supplier Portal MCP tools", () => {
     });
     const context = {
       getApiClient: () => ({
+        authorizeTool: vi.fn().mockResolvedValue({ allowed: true }),
         getSupplierReviewAssistRequirements,
         getSupplierSftpStatus,
       }),
@@ -128,71 +61,44 @@ describe("Supplier Portal MCP tools", () => {
 
     registerSupplierPortalTools(server, context);
 
-    const result = await handlers.get("sirv_get_supplier_review_assist_requirements")?.({
+    const result = (await handlers.get("sirv_get_supplier_portal_settings")?.({
       orgId: "org-1",
-    });
+    })) as { content: { text: string }[] };
 
-    expect(configs.get("sirv_get_supplier_review_assist_requirements")).toMatchObject({
-      annotations: {
-        destructiveHint: false,
-        readOnlyHint: true,
-      },
-      title: "Get Supplier Review-Assist Requirements",
+    expect(configs.get("sirv_get_supplier_portal_settings")).toMatchObject({
+      annotations: { destructiveHint: false, readOnlyHint: true },
     });
+    expect(getSupplierSftpStatus).toHaveBeenCalledWith("org-1");
     expect(getSupplierReviewAssistRequirements).toHaveBeenCalledWith("org-1");
+    for (const value of ["sftp.vendor.test", "2022", "supplier@example.com", "Hero images", "Minimum width", "0.95"]) {
+      expect(result.content[0].text).toContain(value);
+    }
     expect(result).toMatchObject({
-      content: [
-        {
-          text: [
-            "Supplier review-assist requirements: Hero images",
-            "Scope: organization",
-            "Autofix: enabled",
-            "Pass threshold: 0.95",
-            "Rules:",
-            "- Minimum width: Images must be at least 1200 px wide.",
-          ].join("\n"),
-          type: "text",
-        },
-      ],
       structuredContent: {
-        hasRequirements: true,
-        requirement: {
-          autofixEnabled: true,
-          specName: "Hero images",
-        },
+        sftp: { configured: true, host: "sftp.vendor.test" },
+        requirements: { hasRequirements: true, requirement: { autofixEnabled: true, specName: "Hero images" } },
       },
     });
   });
 
-  it("reports when no Supplier review-assist requirements are configured", async () => {
+  it("reports a workspace with neither SFTP nor requirements set up", async () => {
     const { handlers, server } = createFakeServer();
-    const getSupplierSftpStatus = vi.fn();
-    const getSupplierReviewAssistRequirements = vi.fn().mockResolvedValue({
-      hasRequirements: false,
-      requirement: null,
-    });
     const context = {
       getApiClient: () => ({
-        getSupplierReviewAssistRequirements,
-        getSupplierSftpStatus,
+        authorizeTool: vi.fn().mockResolvedValue({ allowed: true }),
+        getSupplierReviewAssistRequirements: vi.fn().mockResolvedValue({ hasRequirements: false, requirement: null }),
+        getSupplierSftpStatus: vi.fn().mockResolvedValue({ configured: false }),
       }),
     } as unknown as ToolContext;
 
     registerSupplierPortalTools(server, context);
 
-    const result = await handlers.get("sirv_get_supplier_review_assist_requirements")?.({});
+    const result = await handlers.get("sirv_get_supplier_portal_settings")?.({});
 
-    expect(getSupplierReviewAssistRequirements).toHaveBeenCalledWith(undefined);
     expect(result).toMatchObject({
-      content: [
-        {
-          text: "No Supplier review-assist requirements are configured for this workspace.",
-          type: "text",
-        },
-      ],
       structuredContent: {
-        hasRequirements: false,
-        requirement: null,
+        sftp: { configured: false },
+        requirements: { hasRequirements: false, requirement: null },
       },
     });
   });

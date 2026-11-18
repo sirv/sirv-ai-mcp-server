@@ -6,7 +6,7 @@
  */
 
 // Bump the version when the widget HTML changes; ChatGPT caches templates by URI.
-export const WIDGET_URI = "ui://widget/sirv-studio-v3.html";
+export const WIDGET_URI = "ui://widget/sirv-studio-v4.html";
 
 /**
  * OAuth 2.0 security schemes for tools that require authentication
@@ -53,7 +53,7 @@ export const toolMeta = {
   generate: openaiToolMeta("Generating image...", "Image generated", widget),
   imageToImage: openaiToolMeta("Transforming image...", "Image transformed", widget),
   imageTranslation: openaiToolMeta("Translating image text...", "Image text translated", widget),
-  altText: openaiToolMeta("Generating description...", "Description generated"),
+  altText: openaiToolMeta("Writing alt text...", "Alt text written"),
   depthMap: openaiToolMeta("Generating depth map...", "Depth map generated", widget),
   productLifestyle: openaiToolMeta("Creating lifestyle shot...", "Lifestyle shot created", widget),
   virtualTryOn: openaiToolMeta("Processing try-on...", "Try-on complete", widget),
@@ -61,8 +61,6 @@ export const toolMeta = {
   optimizeGlb: openaiToolMeta("Optimizing GLB...", "GLB optimized"),
   videoGeneration: openaiToolMeta("Generating video...", "Video generated"),
   videoUpscale: openaiToolMeta("Upscaling video...", "Video upscaled"),
-  batchRemoveBackground: openaiToolMeta("Processing batch...", "Batch complete"),
-  batchUpscale: openaiToolMeta("Upscaling batch...", "Batch upscaled"),
   getUsage: openaiToolMeta("Checking usage...", "Usage retrieved"),
   listOrganizations: openaiToolMeta("Loading organizations...", "Organizations loaded"),
   listWorkflows: openaiToolMeta("Loading workflows...", "Workflows loaded"),
@@ -71,13 +69,9 @@ export const toolMeta = {
   // Asset management (DAM)
   listAssets: openaiToolMeta("Loading assets...", "Assets loaded"),
   getAsset: openaiToolMeta("Loading asset...", "Asset loaded"),
-  searchAssets: openaiToolMeta("Searching assets...", "Search complete"),
   findSimilarAssets: openaiToolMeta("Finding similar assets...", "Similar assets found"),
   updateAsset: openaiToolMeta("Updating asset...", "Asset updated"),
   deleteAsset: openaiToolMeta("Deleting asset...", "Asset deleted"),
-  getAssetMetadata: openaiToolMeta("Loading metadata...", "Metadata loaded"),
-  updateAssetMetadata: openaiToolMeta("Updating metadata...", "Metadata updated"),
-  generateAssetAltText: openaiToolMeta("Generating alt text...", "Alt text generated"),
   bulkAssetOperation: openaiToolMeta("Processing bulk operation...", "Bulk operation complete"),
   importAssetUrl: openaiToolMeta("Importing asset...", "Asset imported"),
 
@@ -87,8 +81,6 @@ export const toolMeta = {
   createProduct: openaiToolMeta("Creating product...", "Product created"),
   updateProduct: openaiToolMeta("Updating product...", "Product updated"),
   deleteProduct: openaiToolMeta("Deleting product...", "Product deleted"),
-  searchProducts: openaiToolMeta("Searching products...", "Search complete"),
-  listProductsWithAssets: openaiToolMeta("Loading products...", "Products loaded"),
   linkAssetsToProduct: openaiToolMeta("Linking assets...", "Assets linked"),
   bulkProductAction: openaiToolMeta("Processing bulk action...", "Bulk action complete"),
 
@@ -97,9 +89,5 @@ export const toolMeta = {
   pushImageToShopify: openaiToolMeta("Pushing to Shopify...", "Image pushed to Shopify"),
   syncShopifyProducts: openaiToolMeta("Syncing Shopify...", "Shopify sync complete"),
   supplierAutofix: openaiToolMeta("Running supplier autofix...", "Supplier autofix complete"),
-  supplierReviewAssistRequirements: openaiToolMeta(
-    "Loading supplier requirements...",
-    "Supplier requirements loaded",
-  ),
-  supplierSftpStatus: openaiToolMeta("Checking supplier SFTP...", "Supplier SFTP status retrieved"),
+  supplierPortalSettings: openaiToolMeta("Loading Supplier Portal settings...", "Supplier Portal settings loaded"),
 };

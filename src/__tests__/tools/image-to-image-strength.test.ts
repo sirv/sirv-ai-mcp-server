@@ -26,7 +26,7 @@ async function studio() {
     { getApiClient: () => client } as unknown as ToolContext,
   );
   const transform = (extra: Record<string, unknown>) =>
-    handlers.get("sirv_image_to_image")?.({ image_url: "https://cdn.test/in.png", prompt: "make it blue", ...extra }) as Promise<{
+    handlers.get("sirv_edit_image")?.({ image_url: "https://cdn.test/in.png", prompt: "make it blue", ...extra }) as Promise<{
       structuredContent: { strength: number };
     }>;
   return { bodies, transform };
@@ -37,7 +37,7 @@ afterEach(async () => {
 
 // Zero is a valid strength (the schema allows 0 to 1). The tool must send what
 // was asked and report what it sent.
-describe("sirv_image_to_image strength", () => {
+describe("sirv_edit_image strength", () => {
   for (const strength of [0, 0.4, 1]) {
     it(`sends and reports strength ${strength}`, async () => {
       const { bodies, transform } = await studio();

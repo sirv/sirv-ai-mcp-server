@@ -13,6 +13,7 @@ import {
 
 type RegisteredTool = {
   description?: string;
+  inputSchema?: { shape?: Record<string, unknown> };
   title?: string;
 };
 
@@ -55,6 +56,15 @@ describe("public OpenAPI MCP tool metadata", () => {
       expect(registeredTool, `${toolName} should be registered`).toBeDefined();
       expect(registeredTool?.title).toBe(generatedMetadata.title);
       expect(registeredTool?.description).toBe(generatedMetadata.description);
+    }
+  });
+
+  it("names in each description only the inputs that tool accepts", () => {
+    for (const [toolName, tool] of collectRegisteredTools()) {
+      const inputs = Object.keys(tool.inputSchema?.shape ?? tool.inputSchema ?? {});
+      const named = [...(tool.description ?? "").matchAll(/`([a-z]+(?:_[a-z]+)+)`/g)].map((match) => match[1]);
+
+      for (const name of named) expect(inputs, `${toolName} names \`${name}\``).toContain(name);
     }
   });
 });

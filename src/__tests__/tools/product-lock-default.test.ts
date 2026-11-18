@@ -41,8 +41,8 @@ afterEach(async () => {
 });
 
 const cases = [
-  { tool: "sirv_background_replace", args: { image_url: "https://cdn.test/in.png", prompt: "a beach" } },
-  { tool: "sirv_product_lifestyle", args: { image_url: "https://cdn.test/in.png", scene_description: "a kitchen" } },
+  { tool: "sirv_replace_background", args: { image_url: "https://cdn.test/in.png", prompt: "a beach" } },
+  { tool: "sirv_place_product_in_scene", args: { image_url: "https://cdn.test/in.png", scene_description: "a kitchen" } },
 ];
 
 describe("product lock default", () => {

@@ -98,7 +98,7 @@ describe("MCP HTTP input admission", () => {
         id: 1,
         method: "tools/call",
         params: {
-          name: "sirv_update_asset_metadata",
+          name: "sirv_update_asset",
           arguments: {
             id: "asset-1",
             metadata: Object.fromEntries(

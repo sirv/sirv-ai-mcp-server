@@ -4,73 +4,107 @@ import { formatError, nextPageHint } from "./types.js";
 import { PUBLIC_OPENAPI_TOOL_METADATA } from "../generated/public-openapi-tool-metadata.js";
 import { toolMeta } from "../openai/meta.js";
 
-const orgId = z.string().uuid().optional().describe("Organization ID (uses default org if omitted)");
+const orgId = z
+  .string()
+  .uuid()
+  .optional()
+  .describe("Workspace id from sirv_list_organizations. Default: the workspace you signed in to");
+const productId = z.string().describe("Product id, from sirv_list_products");
+const status = z.enum(["active", "draft", "archived"]);
+const externalSource = z.enum(["shopify", "woocommerce", "manual", "csv"]);
 
 const ListProductsSchema = z.object({
-  search: z.string().optional().describe("Search by name or SKU"),
-  status: z.enum(["active", "draft", "archived"]).optional().describe("Filter by status"),
-  externalSource: z.enum(["shopify", "woocommerce", "manual", "csv"]).optional().describe("Filter by source"),
-  limit: z.number().int().min(1).max(100).default(20).describe("Number of results"),
-  offset: z.number().int().min(0).default(0).describe("Pagination offset"),
-  sortBy: z.enum(["createdAt", "name", "sku", "updatedAt"]).default("createdAt").describe("Sort field"),
-  sortOrder: z.enum(["asc", "desc"]).default("desc").describe("Sort direction"),
+  q: z
+    .string()
+    .min(1)
+    .max(100)
+    .optional()
+    .describe("Words to search for. Switches to ranked search over names, SKUs and other product text. Only limit and offset work with it"),
+  includeAssets: z
+    .boolean()
+    .optional()
+    .describe("true: list products with their linked assets and asset counts. Default: false"),
+  search: z.string().optional().describe("Show products whose name or SKU contains this text. Not with q"),
+  status: status.optional().describe("Default mode only: show products with this status"),
+  externalSource: externalSource.optional().describe("Default mode only: show products from this source"),
+  hideEmpty: z
+    .boolean()
+    .optional()
+    .describe("With includeAssets only: true hides products with no linked assets. Default: true"),
+  sortBy: z
+    .enum(["createdAt", "updatedAt", "name", "sku", "assetCount"])
+    .optional()
+    .describe("Sort field. Default: createdAt, or name with includeAssets. sku and updatedAt work only without includeAssets; assetCount only with it"),
+  sortOrder: z
+    .enum(["asc", "desc"])
+    .optional()
+    .describe("Sort direction. Default: desc, or asc with includeAssets"),
+  limit: z.number().int().min(1).max(100).default(20).describe("Products per page, 1 to 100. Default: 20"),
+  offset: z.number().int().min(0).default(0).describe("Number of products to skip, for the next page. Default: 0"),
   orgId,
 }).strict();
 
+function listProductsMisuse(params: z.output<typeof ListProductsSchema>): string | null {
+  const set = (keys: readonly (keyof typeof params)[]) => keys.filter((key) => params[key] !== undefined);
+  if (params.q) {
+    const extra = set(["includeAssets", "search", "status", "externalSource", "hideEmpty", "sortBy", "sortOrder"]);
+    return extra.length ? `${extra.join(", ")} do not work with q. Only limit and offset do.` : null;
+  }
+  if (params.includeAssets) {
+    const extra = set(["status", "externalSource"]);
+    if (params.sortBy === "sku" || params.sortBy === "updatedAt") extra.push("sortBy");
+    return extra.length ? `${extra.join(", ")} do not work with includeAssets.` : null;
+  }
+  if (params.hideEmpty !== undefined) return "hideEmpty works only with includeAssets.";
+  if (params.sortBy === "assetCount") return "sortBy assetCount works only with includeAssets.";
+  return null;
+}
+
 const GetProductSchema = z.object({
-  id: z.string().describe("Product ID"),
+  id: productId,
   orgId,
 }).strict();
 
 const CreateProductSchema = z.object({
-  sku: z.string().min(1).max(100).describe("Product SKU (unique identifier)"),
-  name: z.string().min(1).max(255).describe("Product name"),
-  description: z.string().max(5000).optional().describe("Product description"),
-  status: z.enum(["active", "draft", "archived"]).default("active").describe("Product status"),
-  externalId: z.string().max(255).optional().describe("External system ID"),
-  externalSource: z.enum(["shopify", "woocommerce", "manual", "csv"]).optional().describe("External source"),
-  externalUrl: z.string().url().max(2000).optional().describe("External product URL"),
+  sku: z.string().min(1).max(100).describe("The product's SKU, up to 100 characters"),
+  name: z.string().min(1).max(255).describe("Product name, up to 255 characters"),
+  description: z.string().max(5000).optional().describe("Product description, up to 5000 characters"),
+  status: status.default("active").describe("Product status. Default: active"),
+  externalId: z.string().max(255).optional().describe("The product's id in another system, such as a store"),
+  externalSource: externalSource.optional().describe("The system the product comes from"),
+  externalUrl: z.string().url().max(2000).optional().describe("The product's page URL in that system"),
   orgId,
 }).strict();
 
 const UpdateProductSchema = z.object({
-  id: z.string().describe("Product ID"),
-  sku: z.string().min(1).max(100).optional().describe("New SKU"),
-  name: z.string().min(1).max(255).optional().describe("New name"),
-  description: z.string().max(5000).nullable().optional().describe("New description (null to clear)"),
-  status: z.enum(["active", "draft", "archived"]).optional().describe("New status"),
-  brand: z.string().max(255).nullable().optional().describe("Brand (null to clear)"),
-  productCategory: z.string().max(255).nullable().optional().describe("Category (null to clear)"),
-  productType: z.string().max(255).nullable().optional().describe("Product type (null to clear)"),
-  tags: z.array(z.string().max(100)).max(50).optional().describe("Tags array"),
+  id: productId,
+  sku: z.string().min(1).max(100).optional().describe("New SKU, up to 100 characters"),
+  name: z.string().min(1).max(255).optional().describe("New name, up to 255 characters"),
+  description: z.string().max(5000).nullable().optional().describe("New description, up to 5000 characters. null clears it"),
+  status: status.optional().describe("New status"),
+  brand: z.string().max(255).nullable().optional().describe("Brand name. null clears it"),
+  productCategory: z.string().max(255).nullable().optional().describe("Category name. null clears it"),
+  productType: z.string().max(255).nullable().optional().describe("Product type. null clears it"),
+  tags: z
+    .array(z.string().max(100))
+    .max(50)
+    .optional()
+    .describe("The complete tag list, up to 50 tags. Replaces the old tags; [] removes them all"),
   orgId,
 }).strict();
 
 const DeleteProductSchema = z.object({
-  id: z.string().describe("Product ID to delete"),
-  orgId,
-}).strict();
-
-const SearchProductsSchema = z.object({
-  q: z.string().min(1).max(100).describe("Search query (matches name and SKU)"),
-  limit: z.number().int().min(1).max(50).optional().describe("Max results"),
-  orgId,
-}).strict();
-
-const ListProductsWithAssetsSchema = z.object({
-  search: z.string().optional().describe("Search by name or SKU"),
-  limit: z.number().int().min(1).max(100).default(20).describe("Number of results"),
-  offset: z.number().int().min(0).default(0).describe("Pagination offset"),
-  sortBy: z.enum(["name", "createdAt", "assetCount"]).default("name").describe("Sort field"),
-  sortOrder: z.enum(["asc", "desc"]).default("asc").describe("Sort direction"),
-  hideEmpty: z.boolean().default(true).describe("Hide products with no assets"),
+  id: z.string().describe("Id of the product to delete for good, from sirv_list_products"),
   orgId,
 }).strict();
 
 const LinkAssetsToProductSchema = z.object({
-  productId: z.string().describe("Product ID"),
-  assetIds: z.array(z.string()).min(1).max(100).describe("Asset IDs to link"),
-  role: z.enum(["main", "gallery", "lifestyle", "detail", "swatch"]).optional().describe("Asset role"),
+  productId,
+  assetIds: z.array(z.string()).min(1).max(100).describe("Ids of the library assets to link, 1 to 100"),
+  role: z
+    .enum(["main", "gallery", "lifestyle", "detail", "swatch"])
+    .optional()
+    .describe("The images' role on the product. Leave it out for no role"),
   orgId,
 }).strict();
 
@@ -80,19 +114,28 @@ const LinkAssetsToProductSchema = z.object({
 const MAX_PRODUCT_DELETES_PER_CALL = 25;
 
 const BulkProductActionSchema = z.object({
-  action: z.enum(["delete", "updateStatus", "linkAssets", "updateFields"]).describe("Bulk action to perform"),
-  productIds: z.array(z.string()).optional().describe(`Product IDs (at most ${MAX_PRODUCT_DELETES_PER_CALL} for delete)`),
-  status: z.enum(["active", "draft", "archived"]).optional().describe("New status (for updateStatus)"),
-  assetIds: z.array(z.string()).optional().describe("Asset IDs (for linkAssets)"),
-  role: z.enum(["main", "gallery", "swatch", "lifestyle", "detail"]).optional().describe("Asset role (for linkAssets)"),
+  action: z.enum(["delete", "updateStatus", "linkAssets", "updateFields"]).describe("The change to make to every product"),
+  productIds: z
+    .array(z.string())
+    .optional()
+    .describe(`Ids of the products to change, from sirv_list_products. At most ${MAX_PRODUCT_DELETES_PER_CALL} for delete`),
+  status: status.optional().describe("New status. Needed for updateStatus"),
+  assetIds: z.array(z.string()).optional().describe("Ids of the library assets to link, up to 100. Needed for linkAssets"),
+  role: z
+    .enum(["main", "gallery", "swatch", "lifestyle", "detail"])
+    .optional()
+    .describe("For linkAssets: the images' role. main takes one asset"),
   fields: z.object({
-    brand: z.string().nullable().optional(),
-    productCategory: z.string().nullable().optional(),
-    description: z.string().nullable().optional(),
-    status: z.enum(["active", "draft", "archived"]).optional(),
-    tags: z.array(z.string()).optional(),
-  }).optional().describe("Fields to update (for updateFields)"),
-  tagMode: z.enum(["merge", "replace"]).default("merge").describe("How to handle tags in updateFields"),
+    brand: z.string().nullable().optional().describe("Brand name. null clears it"),
+    productCategory: z.string().nullable().optional().describe("Category name. null clears it"),
+    description: z.string().nullable().optional().describe("Description. null clears it"),
+    status: status.optional().describe("New status"),
+    tags: z.array(z.string()).optional().describe("Tags. tagMode decides whether they add to or replace the old tags"),
+  }).optional().describe("Needed for updateFields: the fields to set on every product. Fields you leave out stay"),
+  tagMode: z
+    .enum(["merge", "replace"])
+    .default("merge")
+    .describe("For updateFields with tags: merge adds the tags, replace swaps the old tags for these. Default: merge"),
   orgId,
 }).strict();
 
@@ -112,12 +155,28 @@ export const registerProductManagementTools: ToolRegistrar = (server, context) =
       _meta: toolMeta.listProducts,
     },
     async (params) => {
+      const misuse = listProductsMisuse(params);
+      if (misuse) {
+        return { content: [{ type: "text", text: `Error: ${misuse}` }], isError: true };
+      }
       try {
         const client = context.getApiClient();
-        const result = await client.listProducts(params);
+        if (params.q) {
+          const result = await client.searchProducts({ ...params, q: params.q });
+          const summary = result.products.map((p) => `- ${p.name} (SKU: ${p.sku}) [${p.status}] id: ${p.id}`).join("\n");
+          return {
+            content: [{ type: "text", text: `Found ${result.products.length} products.\n\n${summary}` }],
+            structuredContent: result,
+          };
+        }
 
+        const result = params.includeAssets
+          ? await client.listProductsWithAssets(params)
+          : await client.listProducts(params);
         const summary = result.products.map((p) =>
-          `- ${p.name} (SKU: ${p.sku}) [${p.status}] id: ${p.id}`
+          "assetCount" in p
+            ? `- ${p.name} (${p.assetCount} assets) [${p.status}] id: ${p.id}`
+            : `- ${p.name} (SKU: ${p.sku}) [${p.status}] id: ${p.id}`
         ).join("\n");
         const more = nextPageHint(result.total, params.offset, result.products.length);
 
@@ -219,7 +278,7 @@ export const registerProductManagementTools: ToolRegistrar = (server, context) =
         readOnlyHint: false,
         destructiveHint: true,
         idempotentHint: true,
-        openWorldHint: false,
+        openWorldHint: true,
       },
       _meta: toolMeta.updateProduct,
     },
@@ -262,81 +321,8 @@ export const registerProductManagementTools: ToolRegistrar = (server, context) =
         await client.deleteProduct(params.id, params.orgId);
 
         return {
-          content: [{ type: "text", text: `Product ${params.id} deleted.` }],
+          content: [{ type: "text", text: `Product ${params.id} deleted for good.` }],
           structuredContent: { success: true, id: params.id },
-        };
-      } catch (error) {
-        return {
-          content: [{ type: "text", text: `Error: ${formatError(error)}` }],
-          isError: true,
-        };
-      }
-    }
-  );
-
-  server.registerTool(
-    "sirv_search_products",
-    {
-      title: PUBLIC_OPENAPI_TOOL_METADATA.sirv_search_products.title,
-      description: PUBLIC_OPENAPI_TOOL_METADATA.sirv_search_products.description,
-      inputSchema: SearchProductsSchema,
-      annotations: {
-        readOnlyHint: true,
-        destructiveHint: false,
-        idempotentHint: true,
-        openWorldHint: false,
-      },
-      _meta: toolMeta.searchProducts,
-    },
-    async (params) => {
-      try {
-        const client = context.getApiClient();
-        const result = await client.searchProducts(params);
-
-        const summary = result.products.map((p) =>
-          `- ${p.name} (SKU: ${p.sku}) [${p.status}] id: ${p.id}`
-        ).join("\n");
-
-        return {
-          content: [{ type: "text", text: `Found ${result.products.length} products.\n\n${summary}` }],
-          structuredContent: result,
-        };
-      } catch (error) {
-        return {
-          content: [{ type: "text", text: `Error: ${formatError(error)}` }],
-          isError: true,
-        };
-      }
-    }
-  );
-
-  server.registerTool(
-    "sirv_list_products_with_assets",
-    {
-      title: PUBLIC_OPENAPI_TOOL_METADATA.sirv_list_products_with_assets.title,
-      description: PUBLIC_OPENAPI_TOOL_METADATA.sirv_list_products_with_assets.description,
-      inputSchema: ListProductsWithAssetsSchema,
-      annotations: {
-        readOnlyHint: true,
-        destructiveHint: false,
-        idempotentHint: true,
-        openWorldHint: false,
-      },
-      _meta: toolMeta.listProductsWithAssets,
-    },
-    async (params) => {
-      try {
-        const client = context.getApiClient();
-        const result = await client.listProductsWithAssets(params);
-
-        const summary = result.products.map((p) =>
-          `- ${p.name} (${p.assetCount} assets) [${p.status}] id: ${p.id}`
-        ).join("\n");
-        const more = nextPageHint(result.total, params.offset, result.products.length);
-
-        return {
-          content: [{ type: "text", text: `Found ${result.total} products.\n\n${summary}${more}` }],
-          structuredContent: result,
         };
       } catch (error) {
         return {
@@ -381,16 +367,16 @@ export const registerProductManagementTools: ToolRegistrar = (server, context) =
   );
 
   server.registerTool(
-    "sirv_bulk_product_action",
+    "sirv_bulk_edit_products",
     {
-      title: PUBLIC_OPENAPI_TOOL_METADATA.sirv_bulk_product_action.title,
-      description: PUBLIC_OPENAPI_TOOL_METADATA.sirv_bulk_product_action.description,
+      title: PUBLIC_OPENAPI_TOOL_METADATA.sirv_bulk_edit_products.title,
+      description: PUBLIC_OPENAPI_TOOL_METADATA.sirv_bulk_edit_products.description,
       inputSchema: BulkProductActionSchema,
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,
         idempotentHint: false,
-        openWorldHint: false,
+        openWorldHint: true,
       },
       _meta: toolMeta.bulkProductAction,
     },

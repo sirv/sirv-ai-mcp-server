@@ -47,13 +47,13 @@ describe("Bulk product action safeguards", () => {
   it("offers no deleteAll", async () => {
     const { schemas } = await studio();
 
-    expect(schemas.get("sirv_bulk_product_action")?.safeParse({ action: "deleteAll" }).success).toBe(false);
+    expect(schemas.get("sirv_bulk_edit_products")?.safeParse({ action: "deleteAll" }).success).toBe(false);
   });
 
   it("refuses to delete more than 25 products in one call and sends no delete to Studio", async () => {
     const { handlers, seen } = await studio();
 
-    const result = await handlers.get("sirv_bulk_product_action")?.({ action: "delete", productIds: ids(26) });
+    const result = await handlers.get("sirv_bulk_edit_products")?.({ action: "delete", productIds: ids(26) });
 
     expect(result).toMatchObject({ isError: true });
     expect(seen).toEqual([]);
@@ -62,7 +62,7 @@ describe("Bulk product action safeguards", () => {
   it("deletes up to 25 products in one call", async () => {
     const { handlers, seen } = await studio();
 
-    const result = await handlers.get("sirv_bulk_product_action")?.({ action: "delete", productIds: ids(25) });
+    const result = await handlers.get("sirv_bulk_edit_products")?.({ action: "delete", productIds: ids(25) });
 
     expect(result).not.toHaveProperty("isError");
     expect(seen).toEqual([{ action: "delete", productIds: ids(25) }]);
@@ -71,7 +71,7 @@ describe("Bulk product action safeguards", () => {
   it("keeps larger batches for changes that are not deletes", async () => {
     const { handlers, seen } = await studio();
 
-    await handlers.get("sirv_bulk_product_action")?.({ action: "updateStatus", productIds: ids(40), status: "draft" });
+    await handlers.get("sirv_bulk_edit_products")?.({ action: "updateStatus", productIds: ids(40), status: "draft" });
 
     expect(seen).toHaveLength(1);
   });

@@ -7,7 +7,7 @@ const ListWorkflowsSchema = z.object({}).strict();
 
 const GetWorkflowSchema = z
   .object({
-    workflow_id: z.string().uuid().describe("ID of the workflow to retrieve"),
+    workflow_id: z.string().uuid().describe("Workflow id, from sirv_list_workflows"),
   })
   .strict();
 
@@ -16,16 +16,13 @@ export const registerWorkflowTools: ToolRegistrar = (server, context) => {
     "sirv_list_workflows",
     {
       title: "List Workflows",
-      description: `List all saved workflows for the current user.
+      description: `List the saved workflows that you can see: each one's id, name, description, step count and step types, such as removeBackground and upscale.
 
-Returns a list of workflow summaries including:
-- id: Unique workflow identifier
-- name: Workflow name
-- description: Optional description
-- stepCount: Number of steps in the workflow
-- stepTypes: Array of step type names (e.g., ["removeBackground", "upscale"])
+Use it to find a workflow, then sirv_get_workflow for its settings. MCP cannot run a workflow: it runs in Studio. To repeat a step here, call that step's own tool, such as sirv_remove_background. It takes no inputs.
 
-Workflows run in Sirv AI Studio. Each workflow step type also has its own tool.`,
+Read-only.
+
+Credits: free.`,
       inputSchema: ListWorkflowsSchema,
       annotations: {
         readOnlyHint: true,
@@ -76,18 +73,13 @@ Workflows run in Sirv AI Studio. Each workflow step type also has its own tool.`
     "sirv_get_workflow",
     {
       title: "Get Workflow Details",
-      description: `Get detailed information about a specific workflow.
+      description: `Get one saved workflow by its id in \`workflow_id\`: its name, description and every step with its type and settings.
 
-Args:
-  - workflow_id (string, required): UUID of the workflow
+Use it to see what a workflow does, or to copy a step's settings into that step's own tool. MCP cannot run a workflow: it runs in Studio. Find the id with sirv_list_workflows.
 
-Returns detailed workflow information including:
-- Full step configurations
-- Each step's type and parameters
-- Workflow metadata
+Read-only.
 
-Use this to see what a workflow does. Workflows run in Sirv AI Studio; to run one step
-through MCP, call the tool for that step type.`,
+Credits: free.`,
       inputSchema: GetWorkflowSchema,
       annotations: {
         readOnlyHint: true,

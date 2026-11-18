@@ -20,14 +20,14 @@ export function registerPrompts(mcpServer: McpServer): void {
     {
       title: "Prepare a listing image",
       description: "Remove the background, upscale if small, and write alt text for one library image.",
-      argsSchema: { assetId: z.string().describe("Asset ID from sirv_list_assets or sirv_search_assets") },
+      argsSchema: { assetId: z.string().describe("Asset id, from sirv_list_assets") },
     },
     ({ assetId }) =>
       ask(`Prepare asset ${assetId} as a product listing image.
 1. Call sirv_get_asset with id ${assetId} to get its URL and size.
 2. Call sirv_remove_background with that URL.
-3. If the long side is under 2000 px, call sirv_upscale on the result.
-4. Call sirv_generate_asset_alt_text with id ${assetId}.
+3. If the long side is under 2000 px, call sirv_upscale_image on the result.
+4. Call sirv_generate_alt_text with asset_id ${assetId}.
 Each AI step spends credits. At the end, list the new asset ids and the alt text.`),
   );
 
@@ -43,7 +43,7 @@ Each AI step spends credits. At the end, list the new asset ids and the alt text
 1. Call sirv_list_assets with folderId ${folderId}. Follow the offset hint until you have every page.
 2. Keep the images whose altText is empty.
 3. Tell the user how many images need alt text. Each one spends credits, so ask before you continue.
-4. For each image, call sirv_generate_asset_alt_text with its id.
+4. For each image, call sirv_generate_alt_text with its id as asset_id.
 At the end, report how many images you updated.`),
   );
 }

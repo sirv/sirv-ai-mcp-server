@@ -4,7 +4,6 @@ import { registerImageProcessingTools } from "./image-processing.js";
 import { registerGenerationTools } from "./generation.js";
 import { registerAnalysisTools } from "./analysis.js";
 import { registerProductTools } from "./product.js";
-import { registerBatchTools } from "./batch.js";
 import { registerAccountTools } from "./account.js";
 import { registerWidgetResource } from "../openai/widget-resource.js";
 import { registerWorkflowTools } from "./workflows.js";
@@ -14,6 +13,8 @@ import { registerShopifyTools } from "./shopify.js";
 import { registerSupplierPortalTools } from "./supplier-portal.js";
 import { registerSirvCdnTools } from "./sirv-cdn.js";
 import { installToolAuthorization } from "./authorization.js";
+import { installPersonalDataRedaction } from "./personal-data.js";
+import { installToolSearch } from "./find-tools.js";
 
 export type { ToolContext, ToolRegistrar, ToolServer } from "./types.js";
 export { formatError, truncateIfNeeded } from "./types.js";
@@ -23,6 +24,9 @@ export { formatError, truncateIfNeeded } from "./types.js";
  */
 export function registerAllTools(server: McpServer, context: ToolContext): void {
   installToolAuthorization(server, context);
+  installPersonalDataRedaction(server);
+  // Last wrapper, so the search sees every tool registered below.
+  installToolSearch(server);
 
   // MCP Apps widget for image-result tools
   registerWidgetResource(server, process.env.MCP_BASE_URL);
@@ -34,7 +38,6 @@ export function registerAllTools(server: McpServer, context: ToolContext): void 
   registerGenerationTools(toolServer, context);
   registerAnalysisTools(toolServer, context);
   registerProductTools(toolServer, context);
-  registerBatchTools(toolServer, context);
   registerAccountTools(toolServer, context);
   registerWorkflowTools(toolServer, context);
 

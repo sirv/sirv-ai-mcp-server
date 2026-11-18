@@ -4,70 +4,63 @@ MCP (Model Context Protocol) server for Sirv AI Studio - AI-powered image and vi
 
 ## Features
 
-This MCP server exposes 54 tools across AI processing, asset management, product management, Shopify integration, Supplier Portal operations and Sirv CDN file management:
+This MCP server exposes 45 tools across AI processing, asset management, product management, Shopify integration, Supplier Portal operations and Sirv CDN file management. Version 2.0 renamed and merged tools: see [Changes in 2.0](#changes-in-20).
+
+### Finding a tool
+- **sirv_find_tools** - Find the right tool for a task from plain words. Runs nothing and spends no credits
 
 ### Image Processing
-- **sirv_remove_background** - Remove backgrounds from images using BiRefNet or Bria
-- **sirv_upscale** - Upscale images 2-4x using ESRGAN, Clarity, or Topaz
-- **sirv_background_replace** - Replace image backgrounds with AI-generated scenes
-- **sirv_object_removal** - Remove objects from images, or fill a masked area from a prompt
-- **sirv_depth_map** - Generate depth maps from images
+- **sirv_remove_background** - Remove the background from an image
+- **sirv_upscale_image** - Upscale an image 2-4x with ESRGAN, Clarity or Topaz
+- **sirv_replace_background** - Replace an image's background from a prompt or a style image
+- **sirv_remove_object** - Remove what a mask covers, or fill it from a prompt
+- **sirv_generate_depth_map** - Make a depth map from an image
+- **sirv_generate_alt_text** - Write alt text for an image URL, or write and save it on a library asset
 
 ### Image Generation
-- **sirv_generate** - Generate images from text prompts
-- **sirv_image_to_image** - Transform images based on text prompts
-- **sirv_image_translation** - Translate text inside images
+- **sirv_generate_image** - Generate images from a text prompt
+- **sirv_edit_image** - Change an image with a text prompt
+- **sirv_translate_image_text** - Translate the text inside an image
 
 ### Product AI
-- **sirv_product_lifestyle** - Create lifestyle product shots
-- **sirv_virtual_try_on** - Virtual clothing try-on
+- **sirv_place_product_in_scene** - Put a product into a lifestyle scene
+- **sirv_try_on_garment** - Show a garment on a person
 
 ### 3D & Video
-- **sirv_image_to_3d** - Convert images to 3D models
-- **sirv_optimize_glb** - Optimize GLB models with mesh and texture compression
-- **sirv_video_generation** - Generate videos from text/images
-- **sirv_video_upscale** - Upscale videos 2x or 4x to listing quality with SeedVR or Topaz
-
-### Batch Operations
-- **sirv_batch_remove_background** - Process entitled batches of images
-- **sirv_batch_upscale** - Upscale entitled batches of images
+- **sirv_generate_3d_model** - Make a 3D model from an image
+- **sirv_optimize_glb** - Make a GLB model smaller with mesh and texture compression
+- **sirv_generate_video** - Generate a video from a prompt and an image
+- **sirv_upscale_video** - Upscale a video 2x or 4x with SeedVR or Topaz
 
 ### Workflows
 - **sirv_list_workflows** - List saved workflows
 - **sirv_get_workflow** - Get workflow details
 
 ### Asset Management (DAM)
-- **sirv_list_assets** - List assets with filtering and pagination
-- **sirv_get_asset** - Get a single asset by ID
-- **sirv_search_assets** - Search workspace assets by text, matching every word or its stem
+- **sirv_list_assets** - List assets with filters, or run a ranked text search with `q`
+- **sirv_get_asset** - Get one asset with its custom metadata, and its metadata template on request
 - **sirv_find_similar_assets** - Find visually similar assets using the workspace visual-similarity index
-- **sirv_update_asset** - Update asset fields (filename, alt text, favorite)
-- **sirv_delete_asset** - Soft-delete an asset
-- **sirv_get_asset_metadata** - Get custom metadata for an asset
-- **sirv_update_asset_metadata** - Update custom metadata fields
-- **sirv_generate_asset_alt_text** - AI-generate alt text for an asset
-- **sirv_bulk_asset_operation** - Bulk favorite/unfavorite/delete/tag/move
-- **sirv_import_asset_url** - Import an asset from an external URL
+- **sirv_update_asset** - Change an asset's file name, alt text, favourite flag and custom metadata
+- **sirv_delete_asset** - Move an asset to the trash
+- **sirv_bulk_edit_assets** - Favourite, tag, move, copy, delete or restore up to 500 assets
+- **sirv_import_asset_from_url** - Import an asset from an external URL
 
 ### Product Management (PIM)
-- **sirv_list_products** - List products with filtering and pagination
+- **sirv_list_products** - List products, search them with `q`, or list them with their linked assets with `includeAssets`
 - **sirv_get_product** - Get a single product by ID
 - **sirv_create_product** - Create a new product
-- **sirv_update_product** - Update product fields
+- **sirv_update_product** - Update product fields. For a product linked to Shopify, Studio also sends the change to the store
 - **sirv_delete_product** - Delete a product
-- **sirv_search_products** - Quick search by name or SKU
-- **sirv_list_products_with_assets** - List products with linked asset details
 - **sirv_link_assets_to_product** - Link assets to a product
-- **sirv_bulk_product_action** - Bulk delete, update status, link assets
+- **sirv_bulk_edit_products** - Delete, change the status or fields of, or link assets to many products. For products linked to Shopify, Studio also sends status and field changes to the store
 
 ### Shopify Integration
-- **sirv_shopify_status** - Check Shopify connection status
+- **sirv_get_shopify_status** - Check the Shopify connection
 - **sirv_push_image_to_shopify** - Publish a Studio asset to a Shopify product through an approved publish plan
 - **sirv_sync_shopify_products** - Start a background import of Shopify products and images into the PIM
 
 ### Supplier Portal
-- **sirv_get_supplier_sftp_status** - Check entitled Supplier Portal SFTP connection details
-- **sirv_get_supplier_review_assist_requirements** - Check Supplier Portal submission requirements
+- **sirv_get_supplier_portal_settings** - Read the supplier SFTP connection details (Supplier Portal Pro) and the submission requirements
 - **sirv_run_supplier_autofix** - Run credit-charged autofix on a supplier image
 
 ### Sirv CDN File Management
@@ -79,23 +72,57 @@ Studio asset library:
 - **sirv_cdn_get_file_metadata** - Read file metadata
 - **sirv_cdn_manage_folder** - Create a folder or list its contents
 - **sirv_cdn_upload_from_url** - Upload a file from a public URL
-- **sirv_cdn_update_file_metadata** - Set title, description, tags or product metadata
-- **sirv_cdn_update_file_tags** - Add or remove file tags
+- **sirv_cdn_update_file_metadata** - Set the title, description or product metadata, and add or remove tags
 - **sirv_cdn_manage_file** - Rename, copy or delete a file
 
-### Utility
-- **sirv_alt_text** - Generate alt text descriptions
-- **sirv_get_usage** - Check credit usage statistics
+### Account
+- **sirv_get_usage** - Check the credit balance and credit use
+- **sirv_list_organizations** - List the organizations available to the authenticated user
+
+### Changes in 2.0
+
+Version 2.0 is a breaking change. Old tool names do not work: update saved prompts and agent instructions.
+
+| Old tool | New tool |
+| --- | --- |
+| `sirv_upscale` | `sirv_upscale_image` |
+| `sirv_background_replace` | `sirv_replace_background` |
+| `sirv_object_removal` | `sirv_remove_object` |
+| `sirv_generate` | `sirv_generate_image` |
+| `sirv_image_to_image` | `sirv_edit_image` |
+| `sirv_image_translation` | `sirv_translate_image_text` |
+| `sirv_video_generation` | `sirv_generate_video` |
+| `sirv_video_upscale` | `sirv_upscale_video` |
+| `sirv_depth_map` | `sirv_generate_depth_map` |
+| `sirv_product_lifestyle` | `sirv_place_product_in_scene` |
+| `sirv_virtual_try_on` | `sirv_try_on_garment` |
+| `sirv_image_to_3d` | `sirv_generate_3d_model` |
+| `sirv_shopify_status` | `sirv_get_shopify_status` |
+| `sirv_import_asset_url` | `sirv_import_asset_from_url` |
+| `sirv_bulk_asset_operation` | `sirv_bulk_edit_assets` |
+| `sirv_bulk_product_action` | `sirv_bulk_edit_products` |
+| `sirv_alt_text` | `sirv_generate_alt_text` with `image_url` |
+| `sirv_generate_asset_alt_text` | `sirv_generate_alt_text` with `asset_id` |
+| `sirv_search_assets` | `sirv_list_assets` with `q` |
+| `sirv_get_asset_metadata` | `sirv_get_asset` (`includeTemplate` adds the template) |
+| `sirv_update_asset_metadata` | `sirv_update_asset` with `metadata` and `templateId` |
+| `sirv_search_products` | `sirv_list_products` with `q` |
+| `sirv_list_products_with_assets` | `sirv_list_products` with `includeAssets` |
+| `sirv_get_supplier_sftp_status` | `sirv_get_supplier_portal_settings` |
+| `sirv_get_supplier_review_assist_requirements` | `sirv_get_supplier_portal_settings` |
+| `sirv_cdn_update_file_tags` | `sirv_cdn_update_file_metadata` with `add_tags` and `remove_tags` |
+| `sirv_batch_remove_background` | `sirv_remove_background`, once per image |
+| `sirv_batch_upscale` | `sirv_upscale_image`, once per image |
+
+`sirv_generate_alt_text` no longer takes `detail_level`: Studio's alt text generator ignored it.
 
 ### Organization Context
-
-- **sirv_list_organizations** - List the organizations available to the authenticated user
 
 All DAM, product, Shopify, Supplier Portal and Sirv CDN tools accept an optional `orgId` parameter to scope requests to a specific organization. If omitted, the user's default organization is used. The server sends `orgId` as the `X-Org-Id` header, which the API validates against the user's org membership.
 
 ### Entitlement Checks
 
-Every Studio plan includes API and MCP access; an admin can turn it off for a workspace. Preview-readable tools such as list, get, search, metadata-read, usage, organization, and workflow-read calls then execute without another tool-specific check. Mutation tools, direct AI tools that spend credits, batch operations, visual similarity, Shopify delivery/sync, and Supplier Portal Pro tools call Studio's `/api/mcp/authorize-tool` endpoint before execution and fail closed when the workspace lacks the matching entitlement.
+Every Studio plan includes API and MCP access; an admin can turn it off for a workspace. Preview-readable tools such as list, get, usage, organization, and workflow-read calls then execute without another tool-specific check. Mutation tools, direct AI tools that spend credits, visual similarity, Shopify delivery/sync, and the Supplier Portal SFTP details call Studio's `/api/mcp/authorize-tool` endpoint before execution and fail closed when the workspace lacks the matching entitlement.
 
 ### Prompts
 
@@ -129,8 +156,9 @@ node dist/index.js
 # Optional: Sirv AI Studio URL (default: https://www.sirv.studio)
 SIRV_AI_BASE_URL="https://www.sirv.studio"
 
-# Optional: API key for authentication (if not using OAuth)
-SIRV_AI_API_KEY="your-api-key"
+# Optional: API key for authentication (if not using OAuth).
+# Create it in Studio under Settings > API keys. Keys start with sk_live_.
+SIRV_AI_API_KEY="sk_live_your-api-key"
 
 # Transport mode: "stdio" (default) or "http"
 MCP_TRANSPORT="stdio"
@@ -279,12 +307,12 @@ must also match the client's registered redirect URI. OAuth still requires
 PKCE S256. See the [MCP developer docs](https://www.sirv.studio/docs/developers/mcp).
 
 In the current source, ten image-result tools attach an interactive image
-widget. Account, asset, product, batch, workflow, video and 3D tools return
+widget. Account, asset, product, workflow, video and 3D tools return
 their tool results without that widget. For multi-image generation, the
 widget previews the first result rather than a gallery.
 
 The widget uses the MCP Apps resource
-`ui://widget/sirv-studio-v3.html` with MIME type `text/html;profile=mcp-app`.
+`ui://widget/sirv-studio-v4.html` with MIME type `text/html;profile=mcp-app`.
 This describes the server implementation, not a claim that the app is listed
 in the ChatGPT directory.
 
@@ -411,17 +439,17 @@ Push this processed image to Shopify product 12345
 
 | Tool | Credits |
 |------|---------|
-| Background Removal | 1-2 |
-| Upscale | 2-3 |
-| Generate | 2 |
-| Image to Image | 2-4 |
-| Background Replace | 4 |
-| Object Removal | 3 |
-| Alt Text | 1 |
-| Depth Map | FREE |
-| Virtual Try-On | 4 |
-| Image to 3D | 80 |
-| Video Generation | Variable |
+| `sirv_remove_background` | 1-2 |
+| `sirv_upscale_image` | 2-3 |
+| `sirv_generate_image` | 2 |
+| `sirv_edit_image` | 2-4 |
+| `sirv_replace_background` | 4 |
+| `sirv_remove_object` | 3 |
+| `sirv_generate_alt_text` | 1 |
+| `sirv_generate_depth_map` | FREE |
+| `sirv_try_on_garment` | 4 |
+| `sirv_generate_3d_model` | 80 |
+| `sirv_generate_video` | Variable |
 
 ## Troubleshooting
 
@@ -439,7 +467,8 @@ Push this processed image to Shopify product 12345
 
 **"Invalid API key"**
 - Check that `SIRV_AI_API_KEY` is correctly set (if using API key auth)
-- Regenerate your API key in your Sirv AI Studio account settings
+- Check that the key starts with `sk_live_`
+- Regenerate your API key in Studio under **Settings** > **API keys**
 
 ### Tool Errors
 

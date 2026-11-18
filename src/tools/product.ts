@@ -5,24 +5,24 @@ import { PUBLIC_OPENAPI_TOOL_METADATA } from "../generated/public-openapi-tool-m
 import { toolMeta } from "../openai/meta.js";
 
 const ProductLifestyleSchema = z.object({
-  image_url: z.string().url().describe("URL of the product image (ideally with transparent background)"),
+  image_url: z.string().url().describe("Public URL of the product image. A transparent background works best"),
   scene_description: z
     .string()
     .optional()
-    .describe("Description of the lifestyle scene to place the product in"),
+    .describe("The scene, in words. Give this or ref_image_url"),
   ref_image_url: z
     .string()
     .url()
     .optional()
-    .describe("URL of a reference image for the scene style"),
+    .describe("Public URL of an image whose style the scene copies. Give this or scene_description"),
   model: z
     .enum(["ideogram-keep", "nano-banana-lite", "bria", "gemini", "gpt-image-2", "seedream", "flux3"])
     .default("ideogram-keep")
-    .describe("Lifestyle image model. The default, ideogram-keep, keeps the product's own pixels; the others can redraw the product"),
+    .describe("Model. ideogram-keep keeps the product's own pixels; the others can redraw the product. Default: ideogram-keep"),
   placement_type: z
     .enum(["original", "automatic", "manual_placement", "manual_padding"])
     .default("automatic")
-    .describe("How to place the product in the scene"),
+    .describe("How the product is placed. original keeps its place in the photo; manual_placement uses position. Default: automatic"),
   position: z
     .enum([
       "bottom_center",
@@ -37,71 +37,71 @@ const ProductLifestyleSchema = z.object({
       "right_center",
     ])
     .optional()
-    .describe("Position of the product in the scene (for manual_placement)"),
+    .describe("Where the product sits, for manual_placement"),
   num_results: z
     .number()
     .int()
     .min(1)
     .max(4)
     .default(1)
-    .describe("Number of variations to generate"),
+    .describe("How many variations to make, 1 to 4. Default: 1"),
 }).strict();
 
 const VirtualTryOnSchema = z.object({
-  person_image_url: z.string().url().describe("URL of the person/model image"),
-  garment_image_url: z.string().url().describe("URL of the clothing item image"),
+  person_image_url: z.string().url().describe("Public URL of a photo of the person or model"),
+  garment_image_url: z.string().url().describe("Public URL of a photo of the garment"),
 }).strict();
 
 const ImageTo3DSchema = z.object({
-  image_url: z.string().url().describe("URL of the image to convert to 3D"),
+  image_url: z.string().url().describe("Public URL of the product photo"),
   model: z
     .enum(["meshy", "meshy-multi", "seed3d", "trellis", "trellis2", "hunyuan3d"])
     .default("meshy")
-    .describe("3D generation model"),
+    .describe("3D model generator. Default: meshy"),
   topology: z
     .enum(["triangle", "quad"])
     .default("triangle")
-    .describe("Mesh topology type"),
+    .describe("Mesh faces: triangle or quad. Default: triangle"),
   target_polycount: z
     .number()
     .int()
     .min(1000)
     .max(200000)
     .optional()
-    .describe("Target polygon count for the mesh"),
+    .describe("Polygons to aim for, 1000 to 200000. Default: the model's own"),
   enable_pbr: z
     .boolean()
     .default(true)
-    .describe("Enable PBR (physically-based rendering) textures"),
+    .describe("true adds PBR (physically based rendering) textures. Default: true"),
 }).strict();
 
 const OptimizeGlbSchema = z.object({
-  glb_url: z.string().url().describe("HTTPS URL of a binary .glb file up to 100 MB"),
+  glb_url: z.string().url().describe("Public HTTPS URL of a binary .glb file, up to 100 MB"),
   simplify_ratio: z
     .number()
     .min(0)
     .max(1)
     .default(1)
-    .describe("Target mesh simplification ratio; 1 keeps full geometry"),
+    .describe("Share of the mesh to keep, 0 to 1. 1 keeps all of it. Default: 1"),
   simplify_error: z
     .number()
     .min(0)
     .max(1)
     .default(0.001)
-    .describe("Maximum simplification error tolerance"),
-  dedup: z.boolean().default(true).describe("Remove duplicate vertices, meshes, textures, and materials"),
-  prune: z.boolean().default(true).describe("Remove unused data from the model"),
-  draco: z.boolean().default(true).describe("Apply Draco mesh compression"),
-  instance: z.boolean().default(true).describe("Instance repeated meshes"),
-  flatten: z.boolean().default(true).describe("Flatten the scene hierarchy"),
-  join: z.boolean().default(true).describe("Join separate meshes where possible"),
-  weld: z.boolean().default(true).describe("Weld nearby duplicate vertices"),
-  quantize: z.boolean().default(true).describe("Quantize vertex attributes before compression"),
+    .describe("Largest shape error simplification may cause, 0 to 1. Default: 0.001"),
+  dedup: z.boolean().default(true).describe("Remove duplicate meshes, textures and materials. Default: true"),
+  prune: z.boolean().default(true).describe("Remove unused data. Default: true"),
+  draco: z.boolean().default(true).describe("Compress the mesh with Draco. Default: true"),
+  instance: z.boolean().default(true).describe("Store repeated meshes once. Default: true"),
+  flatten: z.boolean().default(true).describe("Flatten the scene hierarchy. Default: true"),
+  join: z.boolean().default(true).describe("Join separate meshes where possible. Default: true"),
+  weld: z.boolean().default(true).describe("Merge vertices that sit at the same point. Default: true"),
+  quantize: z.boolean().default(true).describe("Store vertex data with fewer bits before compression. Default: true"),
   texture_format: z
     .enum(["jpeg", "png", "webp", "avif"])
     .nullable()
     .default(null)
-    .describe("Optional texture output format"),
+    .describe("Convert textures to this format. Default: null, which keeps their format"),
   texture_size: z
     .union([
       z.literal(256),
@@ -112,15 +112,15 @@ const OptimizeGlbSchema = z.object({
       z.null(),
     ])
     .default(null)
-    .describe("Optional maximum texture dimension"),
+    .describe("Largest texture side in pixels. Default: null, which keeps their size"),
 }).strict();
 
 export const registerProductTools: ToolRegistrar = (server, context) => {
   server.registerTool(
-    "sirv_product_lifestyle",
+    "sirv_place_product_in_scene",
     {
-      title: PUBLIC_OPENAPI_TOOL_METADATA.sirv_product_lifestyle.title,
-      description: PUBLIC_OPENAPI_TOOL_METADATA.sirv_product_lifestyle.description,
+      title: PUBLIC_OPENAPI_TOOL_METADATA.sirv_place_product_in_scene.title,
+      description: PUBLIC_OPENAPI_TOOL_METADATA.sirv_place_product_in_scene.description,
       inputSchema: ProductLifestyleSchema,
       annotations: {
         readOnlyHint: false,
@@ -169,10 +169,10 @@ export const registerProductTools: ToolRegistrar = (server, context) => {
   );
 
   server.registerTool(
-    "sirv_virtual_try_on",
+    "sirv_try_on_garment",
     {
-      title: PUBLIC_OPENAPI_TOOL_METADATA.sirv_virtual_try_on.title,
-      description: PUBLIC_OPENAPI_TOOL_METADATA.sirv_virtual_try_on.description,
+      title: PUBLIC_OPENAPI_TOOL_METADATA.sirv_try_on_garment.title,
+      description: PUBLIC_OPENAPI_TOOL_METADATA.sirv_try_on_garment.description,
       inputSchema: VirtualTryOnSchema,
       annotations: {
         readOnlyHint: false,
@@ -214,10 +214,10 @@ export const registerProductTools: ToolRegistrar = (server, context) => {
   );
 
   server.registerTool(
-    "sirv_image_to_3d",
+    "sirv_generate_3d_model",
     {
-      title: PUBLIC_OPENAPI_TOOL_METADATA.sirv_image_to_3d.title,
-      description: PUBLIC_OPENAPI_TOOL_METADATA.sirv_image_to_3d.description,
+      title: PUBLIC_OPENAPI_TOOL_METADATA.sirv_generate_3d_model.title,
+      description: PUBLIC_OPENAPI_TOOL_METADATA.sirv_generate_3d_model.description,
       inputSchema: ImageTo3DSchema,
       annotations: {
         readOnlyHint: false,

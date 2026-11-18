@@ -31,7 +31,7 @@ async function studio() {
     } as unknown as ToolServer,
     { getApiClient: () => client } as unknown as ToolContext,
   );
-  return { bodies, handler: handlers.get("sirv_video_generation"), schema: configs.get("sirv_video_generation")?.inputSchema };
+  return { bodies, handler: handlers.get("sirv_generate_video"), schema: configs.get("sirv_generate_video")?.inputSchema };
 }
 afterEach(async () => {
   await Promise.all(servers.splice(0).map((server) => new Promise((resolve) => server.close(resolve))));
@@ -39,24 +39,34 @@ afterEach(async () => {
 
 const referenceCall = {
   prompt: "the bag turns on a table",
-  model: "veo31ref",
+  model: "gemini-omni-flash-ref",
   image_urls: ["https://cdn.test/front.png", "https://cdn.test/side.png"],
 };
 
-// The tool description promises that veo31ref takes reference images in image_urls.
-it("sends veo31ref with its reference images", async () => {
+// The tool description promises that gemini-omni-flash-ref takes reference images in image_urls.
+it("sends gemini-omni-flash-ref with its reference images", async () => {
   const { bodies, handler, schema } = await studio();
 
   expect(schema?.safeParse(referenceCall).success).toBe(true);
   await handler?.(referenceCall);
 
-  expect(bodies[0]).toMatchObject({ model: "veo31ref", image_urls: referenceCall.image_urls });
+  expect(bodies[0]).toMatchObject({
+    model: "gemini-omni-flash-ref",
+    image_urls: referenceCall.image_urls,
+  });
 });
 
-it("refuses more than five reference images", async () => {
+// Studio runs the retired id on its replacement, so older MCP callers keep working.
+it("still accepts the retired veo31ref id", async () => {
   const { schema } = await studio();
 
-  const urls = Array.from({ length: 6 }, (_, i) => `https://cdn.test/${i}.png`);
+  expect(schema?.safeParse({ ...referenceCall, model: "veo31ref" }).success).toBe(true);
+});
+
+it("refuses more than ten reference images", async () => {
+  const { schema } = await studio();
+
+  const urls = Array.from({ length: 11 }, (_, i) => `https://cdn.test/${i}.png`);
 
   expect(schema?.safeParse({ ...referenceCall, image_urls: urls }).success).toBe(false);
 });

@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "sirv-ai-studio",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "description": "Edit, generate and organise product images in Sirv AI Studio from ChatGPT.",
   "author": {
     "name": "Sirv",
@@ -28,7 +28,7 @@
         "composerIcon": "./assets/composer-icon.png"
       },
       "publication": {
-        "release_notes": "First release: edit, generate and find product images in your Sirv AI Studio workspace."
+        "release_notes": "Clearer tool names and fewer tools. One tool now writes alt text, one lists and searches library assets, and one lists and searches products. To process many images, the image tools run once for each image."
       },
       "review": {
         "test_cases": {
@@ -36,31 +36,31 @@
             {
               "description": "Remove the background from an image in the Studio library. The demo workspace has white-sneaker-studio.webp.",
               "prompt": "Remove the background from white-sneaker-studio.webp in my Studio library",
-              "tools_triggered": "sirv_search_assets, sirv_get_asset, sirv_remove_background",
+              "tools_triggered": "sirv_list_assets, sirv_get_asset, sirv_remove_background",
               "expected_behavior": "Find the asset, remove the background, and show the original and the transparent PNG side by side. The result is saved as a new asset; the original stays unchanged."
             },
             {
               "description": "Upscale an image in the Studio library. The demo workspace has leather-handbag.webp.",
               "prompt": "Upscale leather-handbag.webp from my Studio library 2x",
-              "tools_triggered": "sirv_search_assets, sirv_upscale",
+              "tools_triggered": "sirv_list_assets, sirv_get_asset, sirv_upscale_image",
               "expected_behavior": "Find the asset, upscale it 2x, and show the larger result with its new size. The result is saved as a new asset."
             },
             {
               "description": "Put a product in a new lifestyle scene. The demo workspace has white-sneaker-side.webp.",
               "prompt": "Put the white-sneaker-side.webp sneaker from my Studio library on a city sidewalk in soft morning light",
-              "tools_triggered": "sirv_search_assets, sirv_get_asset, sirv_product_lifestyle",
+              "tools_triggered": "sirv_list_assets, sirv_get_asset, sirv_place_product_in_scene",
               "expected_behavior": "Find the asset and generate a sidewalk scene that keeps the same sneaker. Show the result next to the original and save it as a new asset."
             },
             {
               "description": "Search the Studio library. The demo workspace has three white sneaker images.",
               "prompt": "Find images of white sneakers in my Studio library",
-              "tools_triggered": "sirv_search_assets",
+              "tools_triggered": "sirv_list_assets",
               "expected_behavior": "Return the three white sneaker images (white-sneaker-studio.webp, white-sneaker-side.webp, white-sneaker-concrete.webp) with their names and IDs. Nothing is changed."
             },
             {
               "description": "Write alt text for an image and save it to the asset. The demo workspace has wristwatch.webp.",
               "prompt": "Write alt text for wristwatch.webp in my Studio library and save it to the asset",
-              "tools_triggered": "sirv_search_assets, sirv_generate_asset_alt_text",
+              "tools_triggered": "sirv_list_assets, sirv_generate_alt_text",
               "expected_behavior": "Generate one short alt text sentence that describes the watch, save it to the asset, and show the saved text."
             }
           ],

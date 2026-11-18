@@ -6,7 +6,6 @@ import type {
   VideoResponse,
   Model3DResponse,
   GlbOptimizeResponse,
-  BatchResult,
   UsageStats,
   Organization,
   WorkflowSummary,
@@ -433,17 +432,9 @@ export class SirvApiClient {
     return url;
   }
 
-  async altText(
-    imageUrl: string,
-    options: {
-      detailLevel?: "caption" | "detailed-caption" | "more-detailed-caption";
-      model?: string;
-    } = {}
-  ): Promise<string> {
+  async altText(imageUrl: string): Promise<string> {
     const data = await this.request<CaptionResponse>("/api/tools/alt-text", "POST", {
       image_url: imageUrl,
-      detail_level: options.detailLevel || "detailed-caption",
-      model: options.model,
     });
     return data.caption || data.results || "";
   }
@@ -588,7 +579,7 @@ export class SirvApiClient {
         prompt,
         image_url: options.imageUrl,
         image_urls: options.imageUrls,
-        model: options.model || "veo31",
+        model: options.model || "gemini-omni-flash",
         duration: options.duration,
         resolution: options.resolution,
         aspect_ratio: options.aspectRatio,
@@ -631,36 +622,6 @@ export class SirvApiClient {
     const url = data.video?.url;
     if (!url) throw new Error("No video returned from upscaling");
     return url;
-  }
-
-  async batchRemoveBackground(
-    images: Array<{ id: string; image_url: string }>,
-    model: string
-  ): Promise<BatchResult[]> {
-    const data = await this.request<{ results: BatchResult[] }>(
-      "/api/tools/batch-remove-background",
-      "POST",
-      { images, model },
-      LONG_TIMEOUT
-    );
-    return data.results;
-  }
-
-  async batchUpscale(
-    images: Array<{ id: string; image_url: string }>,
-    options: { scale?: number; model?: string } = {}
-  ): Promise<BatchResult[]> {
-    const data = await this.request<{ results: BatchResult[] }>(
-      "/api/tools/batch-upscale",
-      "POST",
-      {
-        images,
-        scale: options.scale ?? 2,
-        model: options.model || "esrgan",
-      },
-      LONG_TIMEOUT
-    );
-    return data.results;
   }
 
   // The balance is the one charges use (/api/user/credits, credits:view); a
@@ -931,11 +892,9 @@ export class SirvApiClient {
     );
   }
 
-  async generateAssetAltText(id: string, options: {
-    detailLevel?: string;
-  } = {}, orgId?: string): Promise<{ altText: string }> {
+  async generateAssetAltText(id: string, orgId?: string): Promise<{ altText: string }> {
     return this.request<{ altText: string }>(
-      path`/api/assets/${id}/alt-text`, "POST", options as Record<string, unknown>, DEFAULT_TIMEOUT, undefined, orgId
+      path`/api/assets/${id}/alt-text`, "POST", {}, DEFAULT_TIMEOUT, undefined, orgId
     );
   }
 
@@ -1035,11 +994,12 @@ export class SirvApiClient {
   async searchProducts(params: {
     q: string;
     limit?: number;
+    offset?: number;
     orgId?: string;
   }): Promise<{ products: Product[] }> {
     return this.request<{ products: Product[] }>(
       "/api/products/search", "GET", undefined, DEFAULT_TIMEOUT,
-      { q: params.q, limit: params.limit },
+      { q: params.q, limit: params.limit, offset: params.offset },
       params.orgId
     );
   }
