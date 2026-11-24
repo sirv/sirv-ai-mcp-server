@@ -1,7 +1,7 @@
 # Sirv AI MCP Server
 
 MCP (Model Context Protocol) server for Sirv AI Studio - AI-powered image and video processing.
-
+[![sirv/sirv-ai-mcp-server MCP server](https://glama.ai/mcp/servers/sirv/sirv-ai-mcp-server/badges/score.svg)](https://glama.ai/mcp/servers/sirv/sirv-ai-mcp-server)
 ## Features
 
 This MCP server exposes 45 tools across AI processing, asset management, product management, Shopify integration, Supplier Portal operations and Sirv CDN file management. Version 2.0 renamed and merged tools: see [Changes in 2.0](#changes-in-20).
