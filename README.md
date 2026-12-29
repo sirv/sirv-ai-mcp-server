@@ -3,6 +3,8 @@
 MCP (Model Context Protocol) server for Sirv AI Studio - AI-powered image and video processing.
 
 [![sirv/sirv-ai-mcp-server MCP server](https://glama.ai/mcp/servers/sirv/sirv-ai-mcp-server/badges/score.svg)](https://glama.ai/mcp/servers/sirv/sirv-ai-mcp-server)
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-sirv-sirv-ai-mcp-server-e2fe3364/badge.svg)](https://www.tensorblock.co/mcp/servers/github-sirv-sirv-ai-mcp-server-e2fe3364)
+
 
 ## Features
 
